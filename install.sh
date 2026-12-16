@@ -21,6 +21,23 @@ if [[ -d /run/systemd/system ]]; then
   HAS_SYSTEMD=1
 fi
 
+START_TS="$(date +%s)"
+STEP_NUM=0
+TOTAL_STEPS=7
+
+elapsed() {
+  local secs=$(( $(date +%s) - START_TS ))
+  printf "%02d:%02d" $((secs / 60)) $((secs % 60))
+}
+
+step() {
+  local label="$1"
+  local est="$2"
+  STEP_NUM=$((STEP_NUM + 1))
+  echo ""
+  echo "==> [${STEP_NUM}/${TOTAL_STEPS}] ${label} (est. ${est} | elapsed $(elapsed))"
+}
+
 prompt_tty() {
   local prompt_text="$1"
   local default_val="${2:-}"
@@ -304,7 +321,8 @@ if [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/.env" && "${HAS_SYSTEMD}" -eq 0 ]]
 fi
 
 if [[ -f "${PANEL_DIR}/.env" ]]; then
-  echo "==> Existing installation detected at ${PANEL_DIR}. Running update..."
+  TOTAL_STEPS=5
+  step "Backing up .env and pulling updates" "~5-15s"
   cp "${PANEL_DIR}/.env" "${PANEL_DIR}/.env.bak.$(date +%Y%m%d-%H%M%S)"
   cd "${PANEL_DIR}"
   php artisan down || true
@@ -317,18 +335,22 @@ if [[ -f "${PANEL_DIR}/.env" ]]; then
     echo "Warning: ${PANEL_DIR} is not a git repo; skipping git pull." >&2
   fi
 
+  step "Installing PHP packages (Composer)" "~20-60s"
   COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader
+  step "Running database migrations" "~5-15s"
   php artisan migrate --force
+  step "Clearing caches and setting permissions" "~5s"
   php artisan view:clear
   php artisan config:clear
   php artisan cache:clear
   fix_permissions
+  step "Restarting queue worker and panel" "~5s"
   if [[ "${HAS_SYSTEMD}" -eq 1 ]]; then
     systemctl restart pteroq.service 2>/dev/null || true
   fi
   php artisan queue:restart || true
   php artisan up
-  echo "Done! ThunderCloud panel updated."
+  echo "Done in $(elapsed)! ThunderCloud panel updated."
   exit 0
 fi
 
@@ -382,10 +404,12 @@ if [[ ! "${DB_NAME}" =~ ^[a-zA-Z0-9_]+$ || ! "${DB_USER}" =~ ^[a-zA-Z0-9_]+$ ]];
 fi
 DB_PASS="$(openssl rand -hex 18)"
 
-echo "==> Installing system dependencies (PHP ${PHP_VERSION}, MariaDB, Redis, Composer)..."
+echo ""
+echo "Estimated total time: ~1-2 min if PHP/MariaDB are already installed, ~3-6 min on a fresh server."
+step "Installing system dependencies (PHP ${PHP_VERSION}, MariaDB, Redis, Composer)" "~1-3 min"
 ensure_packages "${IS_SANDBOX}"
 
-echo "==> Preparing ThunderCloud panel in ${PANEL_DIR}..."
+step "Preparing ThunderCloud panel in ${PANEL_DIR}" "~5-30s"
 mkdir -p "${PANEL_DIR}"
 if [[ -n "${SCRIPT_DIR}" && "${SCRIPT_DIR}" == "${PANEL_DIR}" ]]; then
   echo "Already inside ${PANEL_DIR}."
@@ -400,7 +424,7 @@ else
   exit 1
 fi
 
-echo "==> Configuring MariaDB database..."
+step "Configuring MariaDB database" "~5-15s"
 start_mariadb
 MYSQL_CLI=(mariadb -u root)
 if [[ -n "${MYSQL_SOCK}" ]]; then
@@ -420,10 +444,10 @@ SQL
 cd "${PANEL_DIR}"
 cp .env.example .env
 
-echo "==> Installing PHP packages..."
+step "Installing PHP packages (Composer)" "~30-90s"
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader
 
-echo "==> Writing .env..."
+step "Writing .env and generating app key" "~5s"
 php artisan key:generate --force
 set_env_value "${PANEL_DIR}/.env" "APP_NAME" "ThunderCloud"
 set_env_value "${PANEL_DIR}/.env" "APP_URL" "${APP_URL}"
@@ -443,17 +467,16 @@ if [[ "${IS_SANDBOX}" -eq 1 ]]; then
   set_env_value "${PANEL_DIR}/.env" "TRUSTED_PROXIES" "*"
 fi
 
-echo "==> Running database migrations & seeds..."
+step "Running database migrations & seeds" "~10-30s"
 php artisan migrate --seed --force
 
-echo "==> Create your admin account:"
+step "Creating admin account, queue worker, and starting panel" "~10s"
 if [[ -r /dev/tty ]]; then
   php artisan p:user:make </dev/tty
 else
   echo "Skipping interactive user creation; run: php ${PANEL_DIR}/artisan p:user:make"
 fi
 
-echo "==> Setting permissions and queue worker..."
 fix_permissions
 setup_queue_and_cron "${IS_SANDBOX}"
 
@@ -463,7 +486,7 @@ php artisan cache:clear
 
 if [[ "${IS_SANDBOX}" -eq 1 ]]; then
   echo ""
-  echo "Installed! Open: ${APP_URL}"
+  echo "Installed in $(elapsed)! Open: ${APP_URL}"
   echo "Appearance settings: ${APP_URL}/account/appearance"
   echo "Starting Laravel server on 0.0.0.0:${SANDBOX_PORT} (Ctrl+C to stop)..."
   exec php artisan serve --host=0.0.0.0 --port="${SANDBOX_PORT}"
@@ -474,6 +497,6 @@ setup_nginx "${FQDN}" "${USE_SSL}"
 fix_permissions
 
 echo ""
-echo "Installed! Open: ${APP_URL}"
+echo "Installed in $(elapsed)! Open: ${APP_URL}"
 echo "Appearance settings: ${APP_URL}/account/appearance"
 echo "Database: ${DB_NAME} | User: ${DB_USER} (password stored in ${PANEL_DIR}/.env)"
