@@ -10,29 +10,24 @@ Built directly on top of official **Pterodactyl Panel `v1.15.3`** (real Laravel 
 - **Single-color Console Charts:** `chart.ts` and `StatGraphs.tsx` update CPU, Memory, and Network graphs live between Red and Blue with zero yellow/cyan mixing.
 - **Upgraded Search Trigger:** `Ctrl+K` or `Ctrl+/` opens the server search modal.
 
-## Deploy on Linux VPS
-Follow standard Pterodactyl 1.x requirements (PHP 8.2/8.3, Composer, MariaDB/MySQL, Redis, Nginx, Node 22+):
+## Deploy on Linux VPS (One Command)
+On a fresh **Ubuntu/Debian** VPS:
 
 ```bash
-# 1. Install PHP dependencies
-composer install --no-dev --optimize-autoloader
-
-# 2. Configure environment & database
-cp .env.example .env
-php artisan key:generate --force
-php artisan p:environment:setup
-php artisan p:environment:database
-php artisan migrate --seed --force
-php artisan p:user:make
-
-# 3. Frontend assets are already pre-built in public/assets/!
-#    If you modify resources/scripts/*, rebuild with:
-yarn install --frozen-lockfile
-yarn build:production
-
-# 4. Set permissions
-chown -R www-data:www-data /var/www/pterodactyl/*
+sudo bash <(curl -fsSL https://raw.githubusercontent.com/MrTrazan/ThunderCloud-Dihhhhhhhh-Panel/main/install.sh)
 ```
+
+Or clone first and run locally:
+
+```bash
+git clone https://github.com/MrTrazan/ThunderCloud-Dihhhhhhhh-Panel.git
+cd ThunderCloud-Dihhhhhhhh-Panel
+sudo bash ./install.sh
+```
+
+`install.sh` installs PHP 8.3, MariaDB, Redis, Nginx, and Composer, configures `.env`, migrates/seeds the database, runs `p:user:make`, sets up `pteroq.service` + cron + Nginx (+ optional Let's Encrypt SSL), and updates safely if `/var/www/pterodactyl/.env` already exists. Frontend assets are already pre-built in `public/assets/`.
+
+*(If you modify `resources/scripts/*` later, rebuild with `yarn install --frozen-lockfile && yarn build:production`.)*
 
 ## Key Customized Files
 - `resources/views/templates/wrapper.blade.php` — pre-paint theme boot + favicon
