@@ -38,6 +38,12 @@ step() {
   echo "==> [${STEP_NUM}/${TOTAL_STEPS}] ${label} (est. ${est} | elapsed $(elapsed))"
 }
 
+log_act() {
+  echo "    [$(elapsed)] $*"
+}
+
+trap 'echo "    [ERROR line ${LINENO}] Command failed: ${BASH_COMMAND}" >&2' ERR
+
 prompt_tty() {
   local prompt_text="$1"
   local default_val="${2:-}"
@@ -206,12 +212,13 @@ ensure_packages() {
 setup_queue_and_cron() {
   local is_sandbox="$1"
   if [[ "${is_sandbox}" -eq 1 || "${HAS_SYSTEMD}" -eq 0 ]]; then
-    echo "==> Starting queue worker in background (/tmp/pteroq.log)..."
+    log_act "Starting background queue worker (log: /tmp/pteroq.log)"
     pkill -f "artisan queue:work" >/dev/null 2>&1 || true
     nohup php "${PANEL_DIR}/artisan" queue:work --queue=high,standard,low --sleep=3 --tries=3 >/tmp/pteroq.log 2>&1 &
     return
   fi
 
+  log_act "Writing file: /etc/systemd/system/pteroq.service"
   cat > /etc/systemd/system/pteroq.service <<EOF
 [Unit]
 Description=Pterodactyl Queue Worker
@@ -233,6 +240,7 @@ EOF
   systemctl daemon-reload
   systemctl enable --now pteroq.service
 
+  log_act "Updating root crontab with schedule:run"
   local cron_line="* * * * * php ${PANEL_DIR}/artisan schedule:run >> /dev/null 2>&1"
   local current_cron=""
   current_cron="$(crontab -l 2>/dev/null || true)"
@@ -248,6 +256,7 @@ setup_nginx() {
 
   rm -f /etc/nginx/sites-enabled/default
 
+  log_act "Writing file: /etc/nginx/sites-available/pterodactyl.conf"
   cat > /etc/nginx/sites-available/pterodactyl.conf <<EOF
 server {
     listen 80;
@@ -294,6 +303,7 @@ server {
 }
 EOF
 
+  log_act "Enabling symlink: /etc/nginx/sites-enabled/pterodactyl.conf"
   ln -sf /etc/nginx/sites-available/pterodactyl.conf /etc/nginx/sites-enabled/pterodactyl.conf
   nginx -t
   systemctl reload nginx
@@ -307,6 +317,7 @@ EOF
 }
 
 fix_permissions() {
+  log_act "Setting permissions: chown www-data ${PANEL_DIR}, chmod 755 storage bootstrap/cache"
   chown -R www-data:www-data "${PANEL_DIR}" 2>/dev/null || true
   chmod -R 755 "${PANEL_DIR}/storage" "${PANEL_DIR}/bootstrap/cache"
 }
@@ -323,11 +334,13 @@ fi
 if [[ -f "${PANEL_DIR}/.env" ]]; then
   TOTAL_STEPS=5
   step "Backing up .env and pulling updates" "~5-15s"
+  log_act "Writing file: ${PANEL_DIR}/.env.bak.$(date +%Y%m%d-%H%M%S)"
   cp "${PANEL_DIR}/.env" "${PANEL_DIR}/.env.bak.$(date +%Y%m%d-%H%M%S)"
   cd "${PANEL_DIR}"
   php artisan down || true
 
   if [[ -d "${PANEL_DIR}/.git" ]]; then
+    log_act "Running: git fetch & pull origin ${REPO_BRANCH}"
     git fetch origin "${REPO_BRANCH}"
     git checkout "${REPO_BRANCH}"
     git pull --ff-only origin "${REPO_BRANCH}"
@@ -336,7 +349,8 @@ if [[ -f "${PANEL_DIR}/.env" ]]; then
   fi
 
   step "Installing PHP packages (Composer)" "~20-60s"
-  COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader
+  log_act "Writing packages into: ${PANEL_DIR}/vendor/"
+  COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --profile
   step "Running database migrations" "~5-15s"
   php artisan migrate --force
   step "Clearing caches and setting permissions" "~5s"
@@ -412,24 +426,29 @@ ensure_packages "${IS_SANDBOX}"
 step "Preparing ThunderCloud panel in ${PANEL_DIR}" "~5-30s"
 mkdir -p "${PANEL_DIR}"
 if [[ -n "${SCRIPT_DIR}" && "${SCRIPT_DIR}" == "${PANEL_DIR}" ]]; then
-  echo "Already inside ${PANEL_DIR}."
+  log_act "Already inside ${PANEL_DIR} — using existing files"
 elif [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/artisan" && "${SCRIPT_DIR}" != "${PANEL_DIR}" ]]; then
+  log_act "Copying panel files: ${SCRIPT_DIR} -> ${PANEL_DIR}"
   cp -a "${SCRIPT_DIR}/." "${PANEL_DIR}/"
 elif [[ -f "${PANEL_DIR}/artisan" ]]; then
-  echo "Reusing existing panel files in ${PANEL_DIR}."
+  log_act "Reusing existing panel files in ${PANEL_DIR}"
 elif [[ -z "$(ls -A "${PANEL_DIR}" 2>/dev/null || true)" ]]; then
-  git clone --branch "${REPO_BRANCH}" "${REPO_URL}" "${PANEL_DIR}"
+  log_act "Cloning ${REPO_URL} (${REPO_BRANCH}) -> ${PANEL_DIR}"
+  git clone --progress --branch "${REPO_BRANCH}" "${REPO_URL}" "${PANEL_DIR}"
 else
   echo "Error: ${PANEL_DIR} is not empty and has no .env file. Clear it or set PANEL_DIR." >&2
   exit 1
 fi
 
 step "Configuring MariaDB database" "~5-15s"
+log_act "Starting MariaDB service..."
 start_mariadb
 MYSQL_CLI=(mariadb -u root)
 if [[ -n "${MYSQL_SOCK}" ]]; then
+  log_act "Using MariaDB socket: ${MYSQL_SOCK} (log: /tmp/mariadb.log)"
   MYSQL_CLI=(mariadb -u root --socket="${MYSQL_SOCK}")
 fi
+log_act "Creating database '${DB_NAME}' and user '${DB_USER}'"
 "${MYSQL_CLI[@]}" <<SQL
 CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\`;
 CREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
@@ -442,13 +461,17 @@ FLUSH PRIVILEGES;
 SQL
 
 cd "${PANEL_DIR}"
+log_act "Copying file: ${PANEL_DIR}/.env.example -> ${PANEL_DIR}/.env"
 cp .env.example .env
 
 step "Installing PHP packages (Composer)" "~30-90s"
-COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader
+log_act "Installing vendor/ dependencies (showing package progress)..."
+COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --profile
 
 step "Writing .env and generating app key" "~5s"
+log_act "Generating APP_KEY in ${PANEL_DIR}/.env"
 php artisan key:generate --force
+log_act "Writing keys to ${PANEL_DIR}/.env: APP_NAME, APP_URL, DB_*, REDIS_*"
 set_env_value "${PANEL_DIR}/.env" "APP_NAME" "ThunderCloud"
 set_env_value "${PANEL_DIR}/.env" "APP_URL" "${APP_URL}"
 set_env_value "${PANEL_DIR}/.env" "APP_ENVIRONMENT_ONLY" "false"
@@ -464,10 +487,12 @@ set_env_value "${PANEL_DIR}/.env" "QUEUE_CONNECTION" "redis"
 set_env_value "${PANEL_DIR}/.env" "REDIS_HOST" "127.0.0.1"
 set_env_value "${PANEL_DIR}/.env" "REDIS_PORT" "6379"
 if [[ "${IS_SANDBOX}" -eq 1 ]]; then
+  log_act "Setting TRUSTED_PROXIES=* for container HTTPS proxy"
   set_env_value "${PANEL_DIR}/.env" "TRUSTED_PROXIES" "*"
 fi
 
 step "Running database migrations & seeds" "~10-30s"
+log_act "Applying migrations and seeding nests/eggs..."
 php artisan migrate --seed --force
 
 step "Creating admin account, queue worker, and starting panel" "~10s"
