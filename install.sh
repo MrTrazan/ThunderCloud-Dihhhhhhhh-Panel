@@ -16,6 +16,11 @@ if ! command -v apt-get >/dev/null 2>&1; then
   exit 1
 fi
 
+HAS_SYSTEMD=0
+if [[ -d /run/systemd/system ]]; then
+  HAS_SYSTEMD=1
+fi
+
 prompt_tty() {
   local prompt_text="$1"
   local default_val="${2:-}"
@@ -26,6 +31,14 @@ prompt_tty() {
     reply="${default_val}"
   fi
   echo "${reply:-$default_val}"
+}
+
+strip_url() {
+  local raw="$1"
+  raw="${raw#http://}"
+  raw="${raw#https://}"
+  raw="${raw%%/*}"
+  echo "${raw}"
 }
 
 set_env_value() {
@@ -50,30 +63,83 @@ set_env_value() {
   ' "${env_file}" "${key}" "${value}"
 }
 
+ensure_service() {
+  local svc="$1"
+  if [[ "${HAS_SYSTEMD}" -eq 1 ]]; then
+    systemctl enable --now "${svc}" 2>/dev/null || service "${svc}" start 2>/dev/null || true
+  else
+    service "${svc}" start 2>/dev/null || true
+  fi
+}
+
 ensure_packages() {
+  local is_sandbox="$1"
   export DEBIAN_FRONTEND=noninteractive
+
+  # Prevent overlayfs cross-device-link error when upgrading pre-mounted binaries like git
+  if [[ "${is_sandbox}" -eq 1 ]] && command -v git >/dev/null 2>&1; then
+    apt-mark hold git >/dev/null 2>&1 || true
+  fi
+  dpkg --configure -a || true
+
   apt-get update -y
-  apt-get install -y software-properties-common curl apt-transport-https ca-certificates gnupg lsb-release git unzip tar openssl
+
+  local base_pkgs=()
+  command -v curl >/dev/null 2>&1 || base_pkgs+=(curl)
+  command -v git >/dev/null 2>&1 || base_pkgs+=(git)
+  command -v unzip >/dev/null 2>&1 || base_pkgs+=(unzip)
+  command -v tar >/dev/null 2>&1 || base_pkgs+=(tar)
+  command -v openssl >/dev/null 2>&1 || base_pkgs+=(openssl)
+  command -v gpg >/dev/null 2>&1 || base_pkgs+=(gnupg)
+  command -v lsb_release >/dev/null 2>&1 || base_pkgs+=(lsb-release)
+  command -v add-apt-repository >/dev/null 2>&1 || base_pkgs+=(software-properties-common)
+  base_pkgs+=(ca-certificates apt-transport-https)
+
+  apt-get install -y --no-upgrade "${base_pkgs[@]}"
 
   local os_id
   os_id="$(. /etc/os-release && echo "${ID}")"
 
   if [[ "${os_id}" == "ubuntu" ]]; then
-    add-apt-repository -y ppa:ondrej/php
+    if ! ls /etc/apt/sources.list.d/ondrej-ubuntu-php*.list >/dev/null 2>&1; then
+      add-apt-repository -y ppa:ondrej/php
+    fi
   else
-    curl -fsSL https://packages.sury.org/php/apt.gpg | gpg --dearmor -o /usr/share/keyrings/sury-php.gpg
-    echo "deb [signed-by=/usr/share/keyrings/sury-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/sury-php.list
+    if [[ ! -f /etc/apt/sources.list.d/sury-php.list ]]; then
+      curl -fsSL https://packages.sury.org/php/apt.gpg | gpg --dearmor -o /usr/share/keyrings/sury-php.gpg
+      echo "deb [signed-by=/usr/share/keyrings/sury-php.gpg] https://packages.sury.org/php/ $(lsb_release -sc) main" > /etc/apt/sources.list.d/sury-php.list
+    fi
   fi
 
   apt-get update -y
-  apt-get install -y \
-    "php${PHP_VERSION}" \
-    "php${PHP_VERSION}-{cli,common,gd,mysql,mbstring,bcmath,xml,fpm,curl,zip,intl,redis}" \
-    mariadb-server \
-    nginx \
-    redis-server
+  local stack_pkgs=(
+    "php${PHP_VERSION}"
+    "php${PHP_VERSION}-cli"
+    "php${PHP_VERSION}-common"
+    "php${PHP_VERSION}-gd"
+    "php${PHP_VERSION}-mysql"
+    "php${PHP_VERSION}-mbstring"
+    "php${PHP_VERSION}-bcmath"
+    "php${PHP_VERSION}-xml"
+    "php${PHP_VERSION}-fpm"
+    "php${PHP_VERSION}-curl"
+    "php${PHP_VERSION}-zip"
+    "php${PHP_VERSION}-intl"
+    "php${PHP_VERSION}-redis"
+    "mariadb-server"
+    "redis-server"
+  )
+  if [[ "${is_sandbox}" -eq 0 ]]; then
+    stack_pkgs+=("nginx")
+  fi
+  apt-get install -y "${stack_pkgs[@]}"
 
-  systemctl enable --now mariadb redis-server "php${PHP_VERSION}-fpm" nginx
+  ensure_service mariadb
+  ensure_service redis-server
+  if [[ "${is_sandbox}" -eq 0 ]]; then
+    ensure_service "php${PHP_VERSION}-fpm"
+    ensure_service nginx
+  fi
 
   if ! command -v composer >/dev/null 2>&1; then
     echo "==> Installing Composer..."
@@ -82,6 +148,14 @@ ensure_packages() {
 }
 
 setup_queue_and_cron() {
+  local is_sandbox="$1"
+  if [[ "${is_sandbox}" -eq 1 || "${HAS_SYSTEMD}" -eq 0 ]]; then
+    echo "==> Starting queue worker in background (/tmp/pteroq.log)..."
+    pkill -f "artisan queue:work" >/dev/null 2>&1 || true
+    nohup php "${PANEL_DIR}/artisan" queue:work --queue=high,standard,low --sleep=3 --tries=3 >/tmp/pteroq.log 2>&1 &
+    return
+  fi
+
   cat > /etc/systemd/system/pteroq.service <<EOF
 [Unit]
 Description=Pterodactyl Queue Worker
@@ -177,13 +251,17 @@ EOF
 }
 
 fix_permissions() {
-  chown -R www-data:www-data "${PANEL_DIR}"
+  chown -R www-data:www-data "${PANEL_DIR}" 2>/dev/null || true
   chmod -R 755 "${PANEL_DIR}/storage" "${PANEL_DIR}/bootstrap/cache"
 }
 
 SCRIPT_DIR=""
 if [[ -n "${BASH_SOURCE[0]:-}" && -f "${BASH_SOURCE[0]}" ]]; then
   SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
+
+if [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/.env" && "${HAS_SYSTEMD}" -eq 0 ]]; then
+  PANEL_DIR="${SCRIPT_DIR}"
 fi
 
 if [[ -f "${PANEL_DIR}/.env" ]]; then
@@ -206,25 +284,54 @@ if [[ -f "${PANEL_DIR}/.env" ]]; then
   php artisan config:clear
   php artisan cache:clear
   fix_permissions
-  systemctl restart pteroq.service 2>/dev/null || true
+  if [[ "${HAS_SYSTEMD}" -eq 1 ]]; then
+    systemctl restart pteroq.service 2>/dev/null || true
+  fi
   php artisan queue:restart || true
   php artisan up
   echo "Done! ThunderCloud panel updated."
   exit 0
 fi
 
-FQDN="$(prompt_tty "Panel domain or IP (e.g. panel.example.com): ")"
-if [[ -z "${FQDN}" ]]; then
+RAW_FQDN="$(prompt_tty "Panel domain or IP (e.g. panel.example.com): ")"
+if [[ -z "${RAW_FQDN}" ]]; then
   echo "Domain or IP is required." >&2
   exit 1
 fi
 
+HAD_HTTPS=0
+[[ "${RAW_FQDN}" == https://* ]] && HAD_HTTPS=1
+FQDN="$(strip_url "${RAW_FQDN}")"
+
+IS_SANDBOX=0
+if [[ -n "${CODESANDBOX_SSE:-}" || -n "${CSB:-}" || "${FQDN}" == *.csb.app || "${HAS_SYSTEMD}" -eq 0 ]]; then
+  IS_SANDBOX=1
+fi
+
+SANDBOX_PORT="${PORT:-50000}"
+if [[ "${FQDN}" =~ -([0-9]+)\.csb\.app$ ]]; then
+  SANDBOX_PORT="${BASH_REMATCH[1]}"
+fi
+
 USE_SSL="n"
-APP_URL="http://${FQDN}"
-if [[ ! "${FQDN}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  USE_SSL="$(prompt_tty "Enable free HTTPS with Let's Encrypt? [Y/n]: " "Y")"
-  if [[ "${USE_SSL}" == "y" || "${USE_SSL}" == "Y" ]]; then
+if [[ "${IS_SANDBOX}" -eq 1 ]]; then
+  if [[ "${HAD_HTTPS}" -eq 1 || "${FQDN}" == *.csb.app ]]; then
     APP_URL="https://${FQDN}"
+  else
+    APP_URL="http://${FQDN}"
+  fi
+  PANEL_DIR="${PANEL_DIR:-/var/www/pterodactyl}"
+  if [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/artisan" ]]; then
+    PANEL_DIR="${SCRIPT_DIR}"
+  fi
+  echo "==> Container/CodeSandbox detected — skipping Nginx/Certbot/systemd and serving on port ${SANDBOX_PORT}."
+else
+  APP_URL="http://${FQDN}"
+  if [[ ! "${FQDN}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    USE_SSL="$(prompt_tty "Enable free HTTPS with Let's Encrypt? [Y/n]: " "Y")"
+    if [[ "${USE_SSL}" == "y" || "${USE_SSL}" == "Y" ]]; then
+      APP_URL="https://${FQDN}"
+    fi
   fi
 fi
 
@@ -236,10 +343,10 @@ if [[ ! "${DB_NAME}" =~ ^[a-zA-Z0-9_]+$ || ! "${DB_USER}" =~ ^[a-zA-Z0-9_]+$ ]];
 fi
 DB_PASS="$(openssl rand -hex 18)"
 
-echo "==> Installing system dependencies (PHP ${PHP_VERSION}, MariaDB, Redis, Nginx, Composer)..."
-ensure_packages
+echo "==> Installing system dependencies (PHP ${PHP_VERSION}, MariaDB, Redis, Composer)..."
+ensure_packages "${IS_SANDBOX}"
 
-echo "==> Fetching ThunderCloud panel into ${PANEL_DIR}..."
+echo "==> Preparing ThunderCloud panel in ${PANEL_DIR}..."
 mkdir -p "${PANEL_DIR}"
 if [[ -n "${SCRIPT_DIR}" && "${SCRIPT_DIR}" == "${PANEL_DIR}" ]]; then
   echo "Already inside ${PANEL_DIR}."
@@ -258,6 +365,9 @@ CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\`;
 CREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
 ALTER USER '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
 GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'127.0.0.1' WITH GRANT OPTION;
+CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';
+ALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASS}';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost' WITH GRANT OPTION;
 FLUSH PRIVILEGES;
 SQL
 
@@ -283,6 +393,9 @@ set_env_value "${PANEL_DIR}/.env" "SESSION_DRIVER" "redis"
 set_env_value "${PANEL_DIR}/.env" "QUEUE_CONNECTION" "redis"
 set_env_value "${PANEL_DIR}/.env" "REDIS_HOST" "127.0.0.1"
 set_env_value "${PANEL_DIR}/.env" "REDIS_PORT" "6379"
+if [[ "${IS_SANDBOX}" -eq 1 ]]; then
+  set_env_value "${PANEL_DIR}/.env" "TRUSTED_PROXIES" "*"
+fi
 
 echo "==> Running database migrations & seeds..."
 php artisan migrate --seed --force
@@ -294,16 +407,24 @@ else
   echo "Skipping interactive user creation; run: php ${PANEL_DIR}/artisan p:user:make"
 fi
 
-echo "==> Setting permissions, cron, and queue worker..."
+echo "==> Setting permissions and queue worker..."
 fix_permissions
-setup_queue_and_cron
-
-echo "==> Configuring Nginx..."
-setup_nginx "${FQDN}" "${USE_SSL}"
+setup_queue_and_cron "${IS_SANDBOX}"
 
 php artisan config:clear
 php artisan view:clear
 php artisan cache:clear
+
+if [[ "${IS_SANDBOX}" -eq 1 ]]; then
+  echo ""
+  echo "Installed! Open: ${APP_URL}"
+  echo "Appearance settings: ${APP_URL}/account/appearance"
+  echo "Starting Laravel server on 0.0.0.0:${SANDBOX_PORT} (Ctrl+C to stop)..."
+  exec php artisan serve --host=0.0.0.0 --port="${SANDBOX_PORT}"
+fi
+
+echo "==> Configuring Nginx..."
+setup_nginx "${FQDN}" "${USE_SSL}"
 fix_permissions
 
 echo ""
