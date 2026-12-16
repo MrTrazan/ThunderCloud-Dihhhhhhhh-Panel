@@ -432,6 +432,10 @@ elif [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/artisan" && "${SCRIPT_DIR}" != "
   cp -a "${SCRIPT_DIR}/." "${PANEL_DIR}/"
 elif [[ -f "${PANEL_DIR}/artisan" ]]; then
   log_act "Reusing existing panel files in ${PANEL_DIR}"
+  if [[ -d "${PANEL_DIR}/.git" && ! -f "${PANEL_DIR}/.env.example" ]]; then
+    log_act "Pulling latest repo files into ${PANEL_DIR}..."
+    GIT_TERMINAL_PROMPT=0 timeout 60 git -C "${PANEL_DIR}" pull --ff-only origin "${REPO_BRANCH}" || true
+  fi
 else
   if [[ -d "${PANEL_DIR}" && ! -f "${PANEL_DIR}/artisan" ]]; then
     log_act "Cleaning incomplete directory: ${PANEL_DIR}"
