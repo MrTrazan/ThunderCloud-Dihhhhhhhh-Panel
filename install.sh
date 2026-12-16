@@ -432,12 +432,26 @@ elif [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/artisan" && "${SCRIPT_DIR}" != "
   cp -a "${SCRIPT_DIR}/." "${PANEL_DIR}/"
 elif [[ -f "${PANEL_DIR}/artisan" ]]; then
   log_act "Reusing existing panel files in ${PANEL_DIR}"
-elif [[ -z "$(ls -A "${PANEL_DIR}" 2>/dev/null || true)" ]]; then
-  log_act "Cloning ${REPO_URL} (${REPO_BRANCH}) -> ${PANEL_DIR}"
-  git clone --progress --branch "${REPO_BRANCH}" "${REPO_URL}" "${PANEL_DIR}"
 else
-  echo "Error: ${PANEL_DIR} is not empty and has no .env file. Clear it or set PANEL_DIR." >&2
-  exit 1
+  if [[ -d "${PANEL_DIR}" && ! -f "${PANEL_DIR}/artisan" ]]; then
+    log_act "Cleaning incomplete directory: ${PANEL_DIR}"
+    rm -rf "${PANEL_DIR}"
+    mkdir -p "${PANEL_DIR}"
+  fi
+  log_act "Trying fast shallow clone (timeout 60s): ${REPO_URL}"
+  if ! GIT_TERMINAL_PROMPT=0 timeout 60 git clone --depth 1 --progress --branch "${REPO_BRANCH}" "${REPO_URL}" "${PANEL_DIR}"; then
+    log_act "git clone failed or timed out — trying GitHub tarball download via curl..."
+    rm -rf "${PANEL_DIR}"
+    mkdir -p "${PANEL_DIR}"
+    TARBALL_URL="https://github.com/MrTrazan/ThunderCloud-Dihhhhhhhh-Panel/archive/refs/heads/${REPO_BRANCH}.tar.gz"
+    if ! curl -fSL --connect-timeout 15 --max-time 120 "${TARBALL_URL}" | tar -xz --strip-components=1 -C "${PANEL_DIR}"; then
+      echo "" >&2
+      echo "ERROR: Could not download ${REPO_URL}." >&2
+      echo "If the repo is PRIVATE, make it Public or run with a GitHub token:" >&2
+      echo "  REPO_URL=https://YOUR_TOKEN@github.com/MrTrazan/ThunderCloud-Dihhhhhhhh-Panel.git bash install.sh" >&2
+      exit 1
+    fi
+  fi
 fi
 
 step "Configuring MariaDB database" "~5-15s"
