@@ -479,6 +479,8 @@ FLUSH PRIVILEGES;
 SQL
 
 cd "${PANEL_DIR}"
+log_act "Ensuring Laravel storage & cache directories exist"
+mkdir -p "${PANEL_DIR}/storage/framework/sessions" "${PANEL_DIR}/storage/framework/views" "${PANEL_DIR}/storage/framework/cache/data" "${PANEL_DIR}/storage/logs" "${PANEL_DIR}/bootstrap/cache"
 log_act "Copying file: ${PANEL_DIR}/.env.example -> ${PANEL_DIR}/.env"
 cp .env.example .env
 
