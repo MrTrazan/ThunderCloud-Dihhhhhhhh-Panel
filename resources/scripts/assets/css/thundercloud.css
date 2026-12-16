@@ -1,0 +1,510 @@
+/* ThunderCloud Panel Theme (Official Pterodactyl v1.15.3)
+   Neutral obsidian-charcoal boxes + strict single-color accent: Red (default) or Blue */
+
+:root,
+html[data-theme='red'] {
+    color-scheme: dark;
+
+    --tc-bg-app: #0a0a0c;
+    --tc-bg-sidebar: #0d0d10;
+    --tc-bg-topbar: #0e0e12;
+    --tc-bg-card: #131317;
+    --tc-bg-elevated: #1a1a20;
+    --tc-bg-nested: #0b0b0e;
+    --tc-bg-input: #0c0c10;
+    --tc-bg-terminal: #09090c;
+    --tc-bg-glass: rgba(14, 14, 18, 0.9);
+    --tc-bg-opacity: 0.14;
+
+    --tc-border: #232329;
+    --tc-border-subtle: #1c1c22;
+    --tc-border-strong: #32323b;
+
+    --tc-text: #f4f4f5;
+    --tc-text-secondary: #a1a1aa;
+    --tc-text-muted: #71717a;
+
+    --tc-accent-900: #450a0a;
+    --tc-accent-800: #7f1d1d;
+    --tc-accent-700: #991b1b;
+    --tc-accent-600: #dc2626;
+    --tc-accent-500: #ef4444;
+    --tc-accent-400: #f87171;
+    --tc-accent-300: #fca5a5;
+    --tc-accent-soft: rgba(239, 68, 68, 0.08);
+    --tc-accent-tint: rgba(239, 68, 68, 0.14);
+    --tc-accent-border: rgba(239, 68, 68, 0.44);
+    --tc-accent-border-soft: rgba(239, 68, 68, 0.28);
+}
+
+html[data-theme='blue'] {
+    color-scheme: dark;
+
+    --tc-bg-app: #0a0a0c;
+    --tc-bg-sidebar: #0d0d10;
+    --tc-bg-topbar: #0e0e12;
+    --tc-bg-card: #131317;
+    --tc-bg-elevated: #1a1a20;
+    --tc-bg-nested: #0b0b0e;
+    --tc-bg-input: #0c0c10;
+    --tc-bg-terminal: #09090c;
+    --tc-bg-glass: rgba(14, 14, 18, 0.9);
+
+    --tc-border: #232329;
+    --tc-border-subtle: #1c1c22;
+    --tc-border-strong: #32323b;
+
+    --tc-text: #f4f4f5;
+    --tc-text-secondary: #a1a1aa;
+    --tc-text-muted: #71717a;
+
+    --tc-accent-900: #0f2557;
+    --tc-accent-800: #1e3a8a;
+    --tc-accent-700: #1d4ed8;
+    --tc-accent-600: #2563eb;
+    --tc-accent-500: #3b82f6;
+    --tc-accent-400: #60a5fa;
+    --tc-accent-300: #93c5fd;
+    --tc-accent-soft: rgba(59, 130, 246, 0.08);
+    --tc-accent-tint: rgba(59, 130, 246, 0.14);
+    --tc-accent-border: rgba(59, 130, 246, 0.44);
+    --tc-accent-border-soft: rgba(59, 130, 246, 0.28);
+}
+
+html[data-surface='deep'] {
+    --tc-bg-app: #060608;
+    --tc-bg-sidebar: #08080b;
+    --tc-bg-topbar: #09090c;
+    --tc-bg-card: #0e0e12;
+    --tc-bg-elevated: #14141a;
+    --tc-bg-nested: #070709;
+    --tc-border: #1d1d24;
+    --tc-border-strong: #2a2a33;
+}
+
+html[data-surface='elevated'] {
+    --tc-bg-app: #101014;
+    --tc-bg-sidebar: #131318;
+    --tc-bg-topbar: #14141a;
+    --tc-bg-card: #191920;
+    --tc-bg-elevated: #22222b;
+    --tc-bg-nested: #111116;
+    --tc-border: #2b2b35;
+    --tc-border-strong: #3a3a46;
+}
+
+html,
+body {
+    background-color: var(--tc-bg-app) !important;
+    color: var(--tc-text) !important;
+}
+
+body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: var(--tc-bloom-img);
+    background-size: cover;
+    background-position: center;
+    opacity: var(--tc-bg-opacity, 0.14);
+}
+
+html[data-bg='false'] body::before {
+    display: none;
+}
+
+/* Auth pages always display wallpaper cleanly without dashboard overlay dim */
+body.tc-auth-page::before {
+    opacity: 1 !important;
+}
+
+#app {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+}
+
+/* Neutral obsidian surface remaps for stock Pterodactyl classes */
+.bg-neutral-900,
+.bg-gray-900 {
+    background-color: var(--tc-bg-app) !important;
+}
+
+.bg-neutral-800,
+.bg-gray-800 {
+    background-color: var(--tc-bg-card) !important;
+}
+
+.bg-neutral-700,
+.bg-gray-700 {
+    background-color: var(--tc-bg-elevated) !important;
+}
+
+.border-neutral-600,
+.border-neutral-700,
+.border-neutral-800,
+.border-gray-600,
+.border-gray-700,
+.border-gray-800 {
+    border-color: var(--tc-border) !important;
+}
+
+/* Strict single-color lock: neutralize green/blue/cyan/yellow/amber/purple/red accents */
+.bg-blue-500,
+.bg-blue-600,
+.bg-blue-700,
+.bg-primary-500,
+.bg-primary-600,
+.bg-cyan-500,
+.bg-cyan-600,
+.bg-green-500,
+.bg-green-600,
+.bg-emerald-500,
+.bg-emerald-600,
+.bg-yellow-500,
+.bg-yellow-600,
+.bg-amber-500,
+.bg-amber-600,
+.bg-purple-500,
+.bg-purple-600,
+.bg-indigo-500,
+.bg-indigo-600,
+.bg-red-500,
+.bg-red-600,
+.bg-red-700 {
+    background-color: var(--tc-accent-600) !important;
+    border-color: var(--tc-accent-500) !important;
+    color: #ffffff !important;
+}
+
+.hover\:bg-blue-500:hover,
+.hover\:bg-blue-600:hover,
+.hover\:bg-primary-600:hover,
+.hover\:bg-cyan-500:hover,
+.hover\:bg-green-500:hover,
+.hover\:bg-green-600:hover,
+.hover\:bg-red-500:hover,
+.hover\:bg-red-600:hover,
+.hover\:bg-yellow-500:hover {
+    background-color: var(--tc-accent-500) !important;
+    border-color: var(--tc-accent-400) !important;
+}
+
+.text-blue-300,
+.text-blue-400,
+.text-blue-500,
+.text-primary-300,
+.text-primary-400,
+.text-cyan-400,
+.text-cyan-500,
+.text-green-400,
+.text-green-500,
+.text-emerald-400,
+.text-yellow-400,
+.text-yellow-500,
+.text-amber-400,
+.text-purple-400,
+.text-indigo-400,
+.text-red-300,
+.text-red-400,
+.text-red-500 {
+    color: var(--tc-accent-400) !important;
+}
+
+.border-blue-500,
+.border-primary-500,
+.border-cyan-500,
+.border-green-500,
+.border-red-500,
+.border-yellow-500,
+.border-amber-500 {
+    border-color: var(--tc-accent-500) !important;
+}
+
+/* Signature ThunderCloud box primitives */
+.tc-card {
+    background-color: var(--tc-bg-card);
+    border: 1px solid var(--tc-border);
+    border-radius: 10px;
+}
+
+.tc-card-accent {
+    background-color: var(--tc-bg-card);
+    border: 1px solid var(--tc-border);
+    border-left: 3px solid var(--tc-accent-500);
+    border-radius: 10px;
+}
+
+.tc-alert {
+    background-color: var(--tc-accent-soft);
+    border: 1px solid var(--tc-accent-border);
+    border-radius: 10px;
+    color: var(--tc-text);
+}
+
+.tc-icon-box {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    background-color: var(--tc-accent-tint);
+    border: 1px solid var(--tc-accent-border-soft);
+    color: var(--tc-accent-400);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.tc-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background-color: var(--tc-bg-elevated);
+    border: 1px solid var(--tc-border-strong);
+    color: var(--tc-text-secondary);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.tc-code-box {
+    background-color: var(--tc-bg-nested);
+    border: 1px solid var(--tc-border-subtle);
+    border-radius: 8px;
+}
+
+/* Stock Pterodactyl rows, boxes, modals & alerts */
+div[class*='GreyRowBox'],
+a[class*='GreyRowBox'] {
+    background-color: var(--tc-bg-card) !important;
+    border: 1px solid var(--tc-border) !important;
+    border-radius: 10px !important;
+    transition: border-color 140ms ease !important;
+}
+
+div[class*='GreyRowBox']:hover,
+a[class*='GreyRowBox']:hover {
+    border-color: var(--tc-accent-border) !important;
+}
+
+a[class*='StatusIndicatorBox'] {
+    background-color: var(--tc-bg-card) !important;
+    border: 1px solid var(--tc-border) !important;
+    border-left: 3px solid var(--tc-accent-500) !important;
+    border-radius: 10px !important;
+}
+
+div[class*='TitledGreyBox'] {
+    background-color: var(--tc-bg-card) !important;
+    border: 1px solid var(--tc-border) !important;
+    border-radius: 10px !important;
+    overflow: hidden;
+}
+
+div[class*='TitledGreyBox'] > div:first-child {
+    background-color: var(--tc-bg-nested) !important;
+    border-bottom: 1px solid var(--tc-border-subtle) !important;
+}
+
+div[class*='MessageBox'] {
+    background-color: var(--tc-accent-soft) !important;
+    border: 1px solid var(--tc-accent-border) !important;
+    border-radius: 10px !important;
+    color: var(--tc-text) !important;
+}
+
+#modal-portal div[role='dialog'] > div {
+    background-color: var(--tc-bg-card) !important;
+    border: 1px solid var(--tc-border-strong) !important;
+    border-radius: 10px !important;
+}
+
+/* Dark obsidian inputs across the entire panel & login screens */
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+textarea,
+select {
+    background-color: var(--tc-bg-input) !important;
+    color: var(--tc-text) !important;
+    border: 1px solid var(--tc-border) !important;
+    border-radius: 7px !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+    color: var(--tc-text-muted) !important;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    border-color: var(--tc-accent-500) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+    accent-color: var(--tc-accent-500);
+}
+
+/* xterm Console */
+.xterm,
+.xterm-viewport,
+.xterm-screen {
+    background-color: var(--tc-bg-terminal) !important;
+}
+
+/* Sidebar / Compact / Topbar layout shell */
+.tc-shell {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+}
+
+.tc-shell--topbar {
+    flex-direction: column;
+}
+
+.tc-sidebar {
+    width: 240px;
+    flex-shrink: 0;
+    background-color: var(--tc-bg-sidebar);
+    border-right: 1px solid var(--tc-border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    z-index: 30;
+}
+
+.tc-sidebar--compact {
+    width: 68px;
+}
+
+.tc-sidebar-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 11px;
+    border-radius: 7px;
+    border: 1px solid transparent;
+    color: var(--tc-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    white-space: nowrap;
+}
+
+.tc-sidebar-link:hover {
+    background-color: var(--tc-bg-elevated);
+    color: var(--tc-text);
+}
+
+.tc-sidebar-link.active {
+    background-color: var(--tc-accent-soft);
+    border-color: var(--tc-accent-500);
+    color: var(--tc-text);
+}
+
+.tc-sidebar-link.active svg {
+    color: var(--tc-accent-400);
+}
+
+.tc-sidebar-section {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--tc-text-muted);
+    padding: 0 11px;
+    margin: 14px 0 6px;
+}
+
+.tc-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.tc-topbar {
+    height: 56px;
+    background-color: var(--tc-bg-topbar);
+    border-bottom: 1px solid var(--tc-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 18px;
+    position: sticky;
+    top: 0;
+    z-index: 25;
+}
+
+/* Auth layouts: Bloom (default), Split R, Split L */
+.tc-auth-shell {
+    min-height: 100vh;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+.tc-auth-bloom {
+    background-color: var(--tc-bg-app);
+    background-image: var(--tc-bloom-img);
+    background-size: cover;
+    background-position: center;
+}
+
+.tc-auth-wave {
+    background-color: var(--tc-accent-900);
+    background-image: var(--tc-wave-img);
+    background-size: cover;
+    background-position: center;
+}
+
+.tc-auth-card {
+    background-color: var(--tc-bg-glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--tc-border-strong);
+    border-radius: 10px;
+    box-shadow: 0 20px 54px rgba(0, 0, 0, 0.56);
+}
+
+/* Privacy Mode */
+html[data-privacy='true'] .tc-mask,
+html[data-privacy='true'] code {
+    filter: blur(5px);
+    transition: filter 140ms ease;
+}
+
+html[data-privacy='true'] .tc-mask:hover,
+html[data-privacy='true'] code:hover {
+    filter: blur(0px);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--tc-bg-app);
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--tc-border-strong);
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--tc-accent-600);
+}

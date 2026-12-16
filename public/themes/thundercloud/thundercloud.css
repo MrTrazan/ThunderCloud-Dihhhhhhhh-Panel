@@ -1,0 +1,462 @@
+/* ThunderCloud Theme for Pterodactyl Panel 1.11.x
+   Single-color dark mode: Red (default) or Blue (no mixing) */
+
+:root,
+html[data-theme='red'] {
+  color-scheme: dark;
+  --tc-bg-app: #0c0708;
+  --tc-bg-sidebar: #11090b;
+  --tc-bg-card: #160c0e;
+  --tc-bg-elevated: #1e1013;
+  --tc-bg-input: #11080a;
+  --tc-bg-terminal: #090506;
+  --tc-bg-glass: rgba(18, 9, 11, 0.9);
+  --tc-border: #2c1419;
+  --tc-border-strong: #471d26;
+  --tc-text: #f2eded;
+  --tc-text-secondary: #b59ea3;
+  --tc-text-muted: #7f666c;
+  --tc-accent-900: #450a0a;
+  --tc-accent-800: #7f1d1d;
+  --tc-accent-700: #991b1b;
+  --tc-accent-600: #b91c1c;
+  --tc-accent-500: #dc2626;
+  --tc-accent-400: #ef4444;
+  --tc-accent-300: #f87171;
+  --tc-accent-soft: rgba(220, 38, 38, 0.14);
+  --tc-bloom-img: url('/themes/thundercloud/images/bg-bloom-red.jpg');
+  --tc-wave-img: url('/themes/thundercloud/images/bg-wave-red.jpg');
+  --tc-logo-img: url('/themes/thundercloud/images/logo-red.png');
+}
+
+html[data-theme='blue'] {
+  color-scheme: dark;
+  --tc-bg-app: #06090f;
+  --tc-bg-sidebar: #090e18;
+  --tc-bg-card: #0e1524;
+  --tc-bg-elevated: #131d31;
+  --tc-bg-input: #0a101c;
+  --tc-bg-terminal: #05080d;
+  --tc-bg-glass: rgba(12, 19, 32, 0.9);
+  --tc-border: #182742;
+  --tc-border-strong: #243b63;
+  --tc-text: #edf1f7;
+  --tc-text-secondary: #9aabc7;
+  --tc-text-muted: #647799;
+  --tc-accent-900: #0c1f4a;
+  --tc-accent-800: #1e3a8a;
+  --tc-accent-700: #1d4ed8;
+  --tc-accent-600: #2563eb;
+  --tc-accent-500: #3b82f6;
+  --tc-accent-400: #60a5fa;
+  --tc-accent-300: #93c5fd;
+  --tc-accent-soft: rgba(59, 130, 246, 0.14);
+  --tc-bloom-img: url('/themes/thundercloud/images/bg-bloom-blue.jpg');
+  --tc-wave-img: url('/themes/thundercloud/images/bg-wave-blue.jpg');
+  --tc-logo-img: url('/themes/thundercloud/images/logo-blue.png');
+}
+
+html[data-theme='red'][data-surface='deep'] {
+  --tc-bg-app: #070405;
+  --tc-bg-sidebar: #0b0607;
+  --tc-bg-card: #10080a;
+  --tc-bg-elevated: #170c0f;
+  --tc-bg-input: #0b0506;
+}
+
+html[data-theme='red'][data-surface='elevated'] {
+  --tc-bg-app: #140b0d;
+  --tc-bg-sidebar: #1b0f12;
+  --tc-bg-card: #221316;
+  --tc-bg-elevated: #2c181d;
+  --tc-bg-input: #170c0e;
+  --tc-border: #3d1c24;
+  --tc-border-strong: #5c2732;
+}
+
+html[data-theme='blue'][data-surface='deep'] {
+  --tc-bg-app: #04060a;
+  --tc-bg-sidebar: #060a12;
+  --tc-bg-card: #0a101b;
+  --tc-bg-elevated: #0f1727;
+  --tc-bg-input: #060a12;
+}
+
+html[data-theme='blue'][data-surface='elevated'] {
+  --tc-bg-app: #0b1220;
+  --tc-bg-sidebar: #0f182a;
+  --tc-bg-card: #142038;
+  --tc-bg-elevated: #1a2947;
+  --tc-bg-input: #0d1626;
+  --tc-border: #213559;
+  --tc-border-strong: #2d4775;
+}
+
+/* Base surfaces */
+html,
+body {
+  background-color: var(--tc-bg-app) !important;
+  color: var(--tc-text) !important;
+}
+
+body.tc-panel-bg::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: var(--tc-bloom-img);
+  background-size: cover;
+  background-position: center;
+  opacity: 0.28;
+}
+
+html[data-bg='false'] body.tc-panel-bg::before {
+  display: none;
+}
+
+#app {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+}
+
+/* Pterodactyl neutral/gray remaps */
+.bg-neutral-900,
+.bg-gray-900,
+[class*='bg-neutral-900'] {
+  background-color: var(--tc-bg-app) !important;
+}
+
+.bg-neutral-800,
+.bg-gray-800,
+[class*='bg-neutral-800'] {
+  background-color: var(--tc-bg-card) !important;
+}
+
+.bg-neutral-700,
+.bg-gray-700,
+[class*='bg-neutral-700'] {
+  background-color: var(--tc-bg-elevated) !important;
+}
+
+.bg-neutral-600,
+.bg-gray-600 {
+  background-color: var(--tc-border-strong) !important;
+}
+
+/* Single-color accent lock: neutralize blue/green/cyan/yellow/purple/red classes */
+.bg-blue-500,
+.bg-blue-600,
+.bg-blue-700,
+.bg-cyan-500,
+.bg-cyan-600,
+.bg-green-500,
+.bg-green-600,
+.bg-emerald-500,
+.bg-emerald-600,
+.bg-indigo-500,
+.bg-indigo-600,
+.bg-purple-500,
+.bg-purple-600,
+.bg-yellow-500,
+.bg-yellow-600,
+.bg-amber-500,
+.bg-amber-600,
+.bg-red-500,
+.bg-red-600,
+.bg-red-700,
+.bg-primary-500,
+.bg-primary-600 {
+  background-color: var(--tc-accent-600) !important;
+  color: #ffffff !important;
+  border-color: var(--tc-accent-500) !important;
+}
+
+.hover\:bg-blue-500:hover,
+.hover\:bg-blue-600:hover,
+.hover\:bg-cyan-500:hover,
+.hover\:bg-green-500:hover,
+.hover\:bg-emerald-500:hover,
+.hover\:bg-red-500:hover,
+.hover\:bg-red-600:hover,
+.hover\:bg-yellow-500:hover {
+  background-color: var(--tc-accent-500) !important;
+}
+
+.text-blue-300,
+.text-blue-400,
+.text-blue-500,
+.text-cyan-400,
+.text-cyan-500,
+.text-green-400,
+.text-green-500,
+.text-emerald-400,
+.text-yellow-400,
+.text-yellow-500,
+.text-amber-400,
+.text-purple-400,
+.text-indigo-400,
+.text-red-300,
+.text-red-400,
+.text-red-500 {
+  color: var(--tc-accent-300) !important;
+}
+
+.border-neutral-600,
+.border-neutral-700,
+.border-neutral-800,
+.border-gray-600,
+.border-gray-700,
+.border-gray-800 {
+  border-color: var(--tc-border) !important;
+}
+
+.border-blue-500,
+.border-cyan-500,
+.border-green-500,
+.border-emerald-500,
+.border-red-500,
+.border-yellow-500,
+.border-amber-500,
+.border-purple-500 {
+  border-color: var(--tc-accent-500) !important;
+}
+
+/* Inputs & forms */
+input:not([type='checkbox']):not([type='radio']):not([type='range']),
+textarea,
+select {
+  background-color: var(--tc-bg-input) !important;
+  color: var(--tc-text) !important;
+  border-color: var(--tc-border) !important;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--tc-accent-500) !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'] {
+  accent-color: var(--tc-accent-500);
+}
+
+/* Sub-navigation / topbar */
+#SubNavigation,
+[class*='SubNavigation'] {
+  background-color: var(--tc-bg-sidebar) !important;
+  border-bottom: 1px solid var(--tc-border) !important;
+}
+
+#SubNavigation a.active,
+[class*='SubNavigation'] a.active {
+  box-shadow: inset 0 -2px 0 var(--tc-accent-500) !important;
+  color: var(--tc-text) !important;
+}
+
+/* xterm Console */
+.xterm,
+.xterm-viewport,
+.xterm-screen {
+  background-color: var(--tc-bg-terminal) !important;
+}
+
+/* ThunderCloud logo mark */
+.tc-brand-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background-color: #000000;
+  background-image: var(--tc-logo-img);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.tc-brand-logo--hero {
+  width: 96px;
+  height: 96px;
+  background-color: transparent;
+  mix-blend-mode: screen;
+  margin: 0 auto 12px;
+  display: block;
+}
+
+.tc-nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--tc-text) !important;
+}
+
+/* Auth / Login layouts: Bloom (default), Split R, Split L */
+body.tc-auth-page::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-color: var(--tc-bg-app);
+  background-image: var(--tc-bloom-img);
+  background-size: cover;
+  background-position: center;
+  opacity: 1;
+}
+
+html[data-login-layout='bloom'] body.tc-auth-page #app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+html[data-login-layout='bloom'] body.tc-auth-page form {
+  background-color: var(--tc-bg-glass) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--tc-border-strong) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.5) !important;
+}
+
+html[data-login-layout='split'] body.tc-auth-page::before {
+  background-image: var(--tc-wave-img);
+  left: 50%;
+  top: 20px;
+  right: 20px;
+  bottom: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--tc-border-strong);
+}
+
+html[data-login-layout='split-left'] body.tc-auth-page::before {
+  background-image: var(--tc-wave-img);
+  left: 20px;
+  top: 20px;
+  right: 50%;
+  bottom: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--tc-border-strong);
+}
+
+@media (min-width: 1024px) {
+  html[data-login-layout='split'] body.tc-auth-page #app {
+    width: 50%;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  html[data-login-layout='split-left'] body.tc-auth-page #app {
+    margin-left: 50%;
+    width: 50%;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+}
+
+@media (max-width: 1023px) {
+
+  html[data-login-layout='split'] body.tc-auth-page::before,
+  html[data-login-layout='split-left'] body.tc-auth-page::before {
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 0;
+    opacity: 0.25;
+  }
+}
+
+/* Privacy Mode — blurs IPs/UUIDs/code blocks until hovered */
+html[data-privacy='true'] [data-privacy-mask],
+html[data-privacy='true'] code {
+  filter: blur(5px);
+  transition: filter 140ms ease;
+}
+
+html[data-privacy='true'] [data-privacy-mask]:hover,
+html[data-privacy='true'] code:hover {
+  filter: blur(0px);
+}
+
+/* Compact theme control bar (shown on /auth, /account, /settings) */
+#tc-theme-dock {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 9999;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--tc-bg-glass);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--tc-border-strong);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  color: var(--tc-text);
+}
+
+#tc-theme-dock .tc-dock-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--tc-border-strong);
+  margin: 0 2px;
+}
+
+#tc-theme-dock button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--tc-text-secondary);
+  padding: 4px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+#tc-theme-dock button:hover {
+  color: var(--tc-text);
+  background: var(--tc-bg-elevated);
+}
+
+#tc-theme-dock button.is-active {
+  background: var(--tc-accent-600);
+  color: #ffffff;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--tc-bg-app);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--tc-border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tc-accent-600);
+}
