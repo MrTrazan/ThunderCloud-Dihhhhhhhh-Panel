@@ -72,6 +72,45 @@ ensure_service() {
   fi
 }
 
+MYSQL_SOCK=""
+start_mariadb() {
+  if mariadb -u root -e "SELECT 1" >/dev/null 2>&1; then
+    return 0
+  fi
+  if [[ -S /tmp/mysqld.sock ]] && mariadb -u root --socket=/tmp/mysqld.sock -e "SELECT 1" >/dev/null 2>&1; then
+    MYSQL_SOCK="/tmp/mysqld.sock"
+    return 0
+  fi
+
+  mkdir -p /run/mysqld /tmp/mysqld
+  chown -R mysql:mysql /run/mysqld /var/lib/mysql 2>/dev/null || true
+  chmod 775 /run/mysqld 2>/dev/null || true
+  ensure_service mariadb
+
+  if mariadb -u root -e "SELECT 1" >/dev/null 2>&1; then
+    return 0
+  fi
+
+  echo "==> Retrying MariaDB with /tmp/mysqld.sock (container fallback)..."
+  pkill -x mariadbd >/dev/null 2>&1 || true
+  pkill -x mysqld >/dev/null 2>&1 || true
+  sleep 1
+  MYSQL_SOCK="/tmp/mysqld.sock"
+  rm -f "${MYSQL_SOCK}" /tmp/mysqld.pid
+  nohup mariadbd --user=root --datadir=/var/lib/mysql --socket="${MYSQL_SOCK}" --pid-file=/tmp/mysqld.pid --bind-address=127.0.0.1 --port=3306 --skip-name-resolve >/tmp/mariadb.log 2>&1 &
+
+  for _ in $(seq 1 20); do
+    if mariadb -u root --socket="${MYSQL_SOCK}" -e "SELECT 1" >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+
+  echo "MariaDB failed to start. Log tail:" >&2
+  tail -n 30 /tmp/mariadb.log >&2 || true
+  exit 1
+}
+
 ensure_packages() {
   local is_sandbox="$1"
   export DEBIAN_FRONTEND=noninteractive
@@ -134,7 +173,7 @@ ensure_packages() {
   fi
   apt-get install -y "${stack_pkgs[@]}"
 
-  ensure_service mariadb
+  start_mariadb
   ensure_service redis-server
   if [[ "${is_sandbox}" -eq 0 ]]; then
     ensure_service "php${PHP_VERSION}-fpm"
@@ -352,6 +391,8 @@ if [[ -n "${SCRIPT_DIR}" && "${SCRIPT_DIR}" == "${PANEL_DIR}" ]]; then
   echo "Already inside ${PANEL_DIR}."
 elif [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/artisan" && "${SCRIPT_DIR}" != "${PANEL_DIR}" ]]; then
   cp -a "${SCRIPT_DIR}/." "${PANEL_DIR}/"
+elif [[ -f "${PANEL_DIR}/artisan" ]]; then
+  echo "Reusing existing panel files in ${PANEL_DIR}."
 elif [[ -z "$(ls -A "${PANEL_DIR}" 2>/dev/null || true)" ]]; then
   git clone --branch "${REPO_BRANCH}" "${REPO_URL}" "${PANEL_DIR}"
 else
@@ -360,7 +401,12 @@ else
 fi
 
 echo "==> Configuring MariaDB database..."
-mariadb -u root <<SQL
+start_mariadb
+MYSQL_CLI=(mariadb -u root)
+if [[ -n "${MYSQL_SOCK}" ]]; then
+  MYSQL_CLI=(mariadb -u root --socket="${MYSQL_SOCK}")
+fi
+"${MYSQL_CLI[@]}" <<SQL
 CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\`;
 CREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
 ALTER USER '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASS}';
