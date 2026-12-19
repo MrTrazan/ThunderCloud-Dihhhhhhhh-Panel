@@ -14,18 +14,20 @@ export default createGlobalStyle`
     }
 
     body {
-        ${tw`font-sans`};
-        background-color: var(--tc-bg-app);
-        color: var(--tc-text);
-        letter-spacing: 0.015em;
+        font-family: 'Poppins', 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+        background-color: var(--hp-bg);
+        color: var(--hp-text-foreground);
+        letter-spacing: 0.005em;
     }
 
     h1, h2, h3, h4, h5, h6 {
-        ${tw`font-medium tracking-normal font-header`};
+        font-family: 'Poppins', 'IBM Plex Sans', system-ui, sans-serif;
+        ${tw`font-semibold tracking-tight`};
     }
 
     p {
-        ${tw`text-neutral-200 leading-snug font-sans`};
+        color: var(--hp-text-foreground);
+        ${tw`leading-snug`};
     }
 
     form {
@@ -46,28 +48,20 @@ export default createGlobalStyle`
         -moz-appearance: textfield !important;
     }
 
-    /* Scroll Bar Style */
+    /* Hyper V1 slim primary scrollbar */
     ::-webkit-scrollbar {
-        background: none;
-        width: 16px;
-        height: 16px;
+        background: transparent;
+        width: 5px;
+        height: 5px;
     }
 
     ::-webkit-scrollbar-thumb {
-        background-color: var(--tc-border-strong);
+        background-color: var(--hp-primary);
         border-radius: 9999px;
     }
 
     ::-webkit-scrollbar-track-piece {
-        margin: 4px 0;
-    }
-
-    ::-webkit-scrollbar-thumb:horizontal {
-        border-right-width: 0;
-        border-left-width: 0;
-        border-top-width: 4px;
-        border-bottom-width: 4px;
-        -webkit-border-radius: 4px 9px;
+        background: transparent;
     }
 
     ::-webkit-scrollbar-corner {

@@ -128,7 +128,16 @@ const VariableBox = ({ variable }: Props) => {
                 )}
             </InputSpinner>
 
-            <p className='mt-1 text-xs text-neutral-300'>{variable.description}</p>
+            <p
+                className='mt-3 text-xs rounded-lg p-2.5 leading-relaxed'
+                style={{
+                    backgroundColor: 'rgba(12, 10, 9, 0.72)',
+                    border: '1px solid rgba(255, 255, 255, 0.06)',
+                    color: '#a1a1aa',
+                }}
+            >
+                {variable.description}
+            </p>
         </TitledGreyBox>
     );
 };

@@ -7,6 +7,7 @@ use Pterodactyl\Models\Nest;
 use Pterodactyl\Models\Node;
 use Pterodactyl\Models\Location;
 use Illuminate\Http\RedirectResponse;
+use Pterodactyl\Facades\Activity;
 use Prologue\Alerts\AlertsMessageBag;
 use Pterodactyl\Http\Controllers\Controller;
 use Pterodactyl\Repositories\Eloquent\NestRepository;
@@ -76,6 +77,23 @@ class CreateServerController extends Controller
         }
 
         $server = $this->creationService->handle($data);
+
+        try {
+            Activity::event('admin:server.create')
+                ->subject($server)
+                ->property([
+                    'server_uuid' => $server->uuid,
+                    'server_name' => $server->name,
+                    'node_id' => $server->node_id,
+                    'owner_id' => $server->owner_id,
+                    'memory_mb' => $server->memory,
+                    'disk_mb' => $server->disk,
+                    'cpu' => $server->cpu,
+                ])
+                ->log('Created server ' . $server->name);
+        } catch (\Throwable) {
+            // Never block server creation if audit logging fails.
+        }
 
         $this->alert->success(trans('admin/server.alerts.server_created'))->flash();
 

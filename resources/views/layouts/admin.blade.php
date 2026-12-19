@@ -14,7 +14,7 @@
         <link rel="mask-icon" href="/favicons/safari-pinned-tab.svg" color="#bc6e3c">
         <link rel="shortcut icon" href="/favicons/favicon.ico">
         <meta name="msapplication-config" content="/favicons/browserconfig.xml">
-        <meta name="theme-color" content="#0e4688">
+        <meta name="theme-color" content="#0c0a09">
 
         @include('layouts.scripts')
 
@@ -28,6 +28,37 @@
             {!! Theme::css('css/pterodactyl.css?t={cache-version}') !!}
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
             <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/ionicons/2.0.1/css/ionicons.min.css">
+            <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+            <link rel="stylesheet" href="/themes/thundercloud/hyper-admin.css">
+            <script>
+                (function () {
+                    try {
+                        var prefs = {!! json_encode($siteConfiguration['hyperPrefs'] ?? null) !!};
+                        if (!prefs || typeof prefs !== 'object') {
+                            var raw = localStorage.getItem('hyper-v1-prefs');
+                            prefs = raw ? JSON.parse(raw) : null;
+                        }
+                        var c = (prefs && prefs.colors) || {};
+                        if (/^#[0-9a-fA-F]{6}$/.test(c.primary)) {
+                            var n = parseInt(c.primary.slice(1), 16);
+                            document.documentElement.style.setProperty('--hp-primary', c.primary);
+                            document.documentElement.style.setProperty('--hp-primary-rgb', ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255));
+                        }
+                        if (/^#[0-9a-fA-F]{6}$/.test(c.background)) {
+                            document.documentElement.style.setProperty('--hp-bg', c.background);
+                        }
+                        if (prefs && typeof prefs.fontFamily === 'string' && prefs.fontFamily) {
+                            document.documentElement.style.setProperty('--hp-font', "'" + prefs.fontFamily + "', 'Poppins', system-ui, sans-serif");
+                            if (prefs.fontFamily !== 'Poppins') {
+                                var fl = document.createElement('link');
+                                fl.rel = 'stylesheet';
+                                fl.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(prefs.fontFamily).replace(/%20/g, '+') + ':wght@400;500;600;700&display=swap';
+                                document.head.appendChild(fl);
+                            }
+                        }
+                    } catch (e) {}
+                })();
+            </script>
 
             <!--[if lt IE 9]>
             <script src="https://oss.maxcdn.com/html5shiv/3.7.3/html5shiv.min.js"></script>
@@ -56,12 +87,8 @@
                                     <span class="hidden-xs">{{ Auth::user()->name_first }} {{ Auth::user()->name_last }}</span>
                                 </a>
                             </li>
-                            <li>
-                                <li><a href="{{ route('index') }}" data-toggle="tooltip" data-placement="bottom" title="Exit Admin Control"><i class="fa fa-server"></i></a></li>
-                            </li>
-                            <li>
-                                <li><a href="{{ route('auth.logout') }}" id="logoutButton" data-toggle="tooltip" data-placement="bottom" title="Logout"><i class="fa fa-sign-out"></i></a></li>
-                            </li>
+                            <li><a href="{{ route('index') }}" data-toggle="tooltip" data-placement="bottom" title="Exit Admin Control"><i class="fa fa-server"></i></a></li>
+                            <li><a href="{{ route('auth.logout') }}" id="logoutButton" data-toggle="tooltip" data-placement="bottom" title="Logout"><i class="fa fa-sign-out"></i></a></li>
                         </ul>
                     </div>
                 </nav>
@@ -83,6 +110,35 @@
                         <li class="{{ ! starts_with(Route::currentRouteName(), 'admin.api') ?: 'active' }}">
                             <a href="{{ route('admin.api.index')}}">
                                 <i class="fa fa-gamepad"></i> <span>Application API</span>
+                            </a>
+                        </li>
+                        <li class="header">APPEARANCE &amp; ADDONS</li>
+                        <li class="{{ Route::currentRouteName() !== 'admin.theme' ?: 'active' }}">
+                            <a href="{{ route('admin.theme') }}">
+                                <i class="fa fa-paint-brush"></i> <span>Admin Theme</span>
+                            </a>
+                        </li>
+                        <li class="hp-wave-nav-item {{ Route::currentRouteName() !== 'admin.addons' ?: 'active' }}">
+                            <a href="{{ route('admin.addons') }}" class="hp-wave-nav-btn">
+                                <span class="hp-wave-layer hp-wave-layer--back"></span>
+                                <span class="hp-wave-layer hp-wave-layer--front"></span>
+                                <i class="fa fa-cube"></i> <span>Addon Manager</span>
+                            </a>
+                        </li>
+                        <li class="header">MONITORING &amp; LOGS</li>
+                        <li class="{{ Route::currentRouteName() !== 'admin.logs.admin' ?: 'active' }}">
+                            <a href="{{ route('admin.logs.admin') }}">
+                                <i class="fa fa-history"></i> <span>Admin Logs</span>
+                            </a>
+                        </li>
+                        <li class="{{ Route::currentRouteName() !== 'admin.overloads' ?: 'active' }}">
+                            <a href="{{ route('admin.overloads') }}">
+                                <i class="fa fa-exclamation-triangle"></i> <span>Server Overloads</span>
+                            </a>
+                        </li>
+                        <li class="{{ Route::currentRouteName() !== 'admin.logs.servers' ?: 'active' }}">
+                            <a href="{{ route('admin.logs.servers') }}">
+                                <i class="fa fa-plus-square"></i> <span>Server Create Logs</span>
                             </a>
                         </li>
                         <li class="header">MANAGEMENT</li>

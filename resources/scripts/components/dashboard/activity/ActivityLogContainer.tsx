@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ActivityLogFilters, useActivityLogs } from '@/api/account/activity';
 import { useFlashKey } from '@/plugins/useFlash';
 import PageContentBlock from '@/components/elements/PageContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
+import { ActivityIcon } from '@/components/elements/HyperIcons';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import { Link } from 'react-router-dom';
 import PaginationFooter from '@/components/elements/table/PaginationFooter';
@@ -32,6 +34,11 @@ export default () => {
 
     return (
         <PageContentBlock title={'Account Activity Log'}>
+            <PageHeader
+                icon={<ActivityIcon size={17} />}
+                title={'Activity Log'}
+                subtitle={'View your account activity and login history'}
+            />
             <FlashMessageRender byKey={'account'} />
             {(filters.filters?.event || filters.filters?.ip) && (
                 <div className={'flex justify-end mb-2'}>
@@ -46,8 +53,12 @@ export default () => {
             )}
             {!data && isValidating ? (
                 <Spinner centered />
+            ) : !data?.items.length ? (
+                <div className={'hp-card'} style={{ padding: '32px 20px', textAlign: 'center', color: '#a1a1aa', fontSize: '13px' }}>
+                    No account activity logs recorded yet.
+                </div>
             ) : (
-                <div className={'bg-gray-700'}>
+                <div className={'hp-activity-card'}>
                     {data?.items.map((activity) => (
                         <ActivityLogEntry key={activity.id} activity={activity}>
                             {typeof activity.properties.useragent === 'string' && (

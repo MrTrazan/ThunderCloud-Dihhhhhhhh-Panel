@@ -1,41 +1,72 @@
-import React from 'react';
-import { NavLink, Route, Switch } from 'react-router-dom';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, Route, Switch } from 'react-router-dom';
 import {
-    faClock,
-    faCogs,
-    faKey,
-    faLayerGroup,
-    faPalette,
-    faTerminal,
-    faUser,
-} from '@fortawesome/free-solid-svg-icons';
+    ActivityIcon,
+    BookOpenIcon,
+    ChevronDownIcon,
+    ChevronRightIcon,
+    KeyOutlineIcon,
+    MegaphoneOutlineIcon,
+    ServerStackIcon,
+    ShoppingCartOutlineIcon,
+    SquareTerminalIcon,
+    StatusSquareOutlineIcon,
+    TicketOutlineIcon,
+    UserOutlineIcon,
+    UsersOutlineIcon,
+    WalletOutlineIcon,
+} from '@/components/elements/HyperIcons';
+import HyperBrand from '@/components/elements/HyperBrand';
 import { useStoreState } from 'easy-peasy';
+import { useLocation } from 'react-router';
+import { ApplicationStore } from '@/state';
 import NavigationBar from '@/components/NavigationBar';
+import SidebarUserMenu from '@/components/SidebarUserMenu';
 import DashboardContainer from '@/components/dashboard/DashboardContainer';
 import { NotFound } from '@/components/elements/ScreenBlock';
 import TransitionRouter from '@/TransitionRouter';
-import SubNavigation from '@/components/elements/SubNavigation';
-import { useLocation } from 'react-router';
 import Spinner from '@/components/elements/Spinner';
 import routes from '@/routers/routes';
-import { getLogoSrc, useThunderCloudPrefs } from '@/lib/thundercloud';
+import { useHyperPrefs } from '@/lib/thundercloud';
 
-const ACCOUNT_ICONS: Record<string, any> = {
-    '/': faUser,
-    '/api': faKey,
-    '/ssh': faTerminal,
-    '/activity': faClock,
-    '/appearance': faPalette,
+const ACCOUNT_ICONS: Record<string, React.ComponentType<{ size?: number }>> = {
+    '/': UserOutlineIcon,
+    '/api': KeyOutlineIcon,
+    '/ssh': SquareTerminalIcon,
+    '/activity': ActivityIcon,
 };
+
+const ADMIN_ONLY_PATHS = ['/appearance', '/admin-theme', '/addons'];
 
 export default () => {
     const location = useLocation();
-    const [prefs] = useThunderCloudPrefs();
-    const rootAdmin = useStoreState((state) => state.user.data!.rootAdmin);
-    const isSidebar = prefs.panelLayout !== 'topbar';
-    const isCompact = prefs.panelLayout === 'compact';
-    const logoSrc = getLogoSrc(prefs.theme);
+    const [prefs, updatePrefs] = useHyperPrefs();
+    const rootAdmin = useStoreState((state: ApplicationStore) => Boolean(state.user.data?.rootAdmin));
+    const rawName = useStoreState((state: ApplicationStore) => state.settings.data?.name);
+    const displayName = !rawName || rawName.toLowerCase() === 'pterodactyl' ? 'ThunderCloud' : rawName;
+
+    const isAccountRoute = location.pathname.startsWith('/account');
+
+    const [accountOpen, setAccountOpen] = useState(isAccountRoute);
+    const [mobileOpen, setMobileOpen] = useState(false);
+
+    useEffect(() => {
+        if (isAccountRoute) setAccountOpen(true);
+    }, [isAccountRoute]);
+
+    useEffect(() => {
+        setMobileOpen(false);
+    }, [location.pathname]);
+
+    const collapsed = prefs.sidebarCollapsed && !mobileOpen;
+
+    const handleToggleSidebar = () => {
+        if (window.innerWidth < 1024) {
+            setMobileOpen((v) => !v);
+        } else {
+            updatePrefs({ sidebarCollapsed: !prefs.sidebarCollapsed });
+        }
+    };
 
     const content = (
         <TransitionRouter>
@@ -44,11 +75,13 @@ export default () => {
                     <Route path={'/'} exact>
                         <DashboardContainer />
                     </Route>
-                    {routes.account.map(({ path, component: Component }) => (
-                        <Route key={path} path={`/account/${path}`.replace('//', '/')} exact>
-                            <Component />
-                        </Route>
-                    ))}
+                    {routes.account
+                        .filter((r) => rootAdmin || !ADMIN_ONLY_PATHS.includes(r.path))
+                        .map(({ path, component: Component }) => (
+                            <Route key={path} path={`/account/${path}`.replace('//', '/')} exact>
+                                <Component />
+                            </Route>
+                        ))}
                     <Route path={'*'}>
                         <NotFound />
                     </Route>
@@ -57,114 +90,117 @@ export default () => {
         </TransitionRouter>
     );
 
-    if (!isSidebar) {
-        return (
-            <>
-                <NavigationBar />
-                {location.pathname.startsWith('/account') && (
-                    <SubNavigation>
-                        <div>
-                            {routes.account
-                                .filter((route) => !!route.name)
-                                .map(({ path, name, exact = false }) => (
-                                    <NavLink key={path} to={`/account/${path}`.replace('//', '/')} exact={exact}>
-                                        {name}
-                                    </NavLink>
-                                ))}
-                        </div>
-                    </SubNavigation>
-                )}
-                {content}
-            </>
-        );
-    }
+    const accountItems = routes.account.filter((r) => !!r.name && !ADMIN_ONLY_PATHS.includes(r.path));
 
     return (
-        <div className={'tc-shell'}>
-            <aside className={`tc-sidebar hidden lg:flex ${isCompact ? 'tc-sidebar--compact' : ''}`}>
-                <div
-                    style={{
-                        height: '56px',
-                        padding: isCompact ? '0 10px' : '0 16px',
-                        borderBottom: '1px solid var(--tc-border)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: isCompact ? 'center' : 'flex-start',
-                        gap: '10px',
-                    }}
-                >
-                    <img
-                        src={logoSrc}
-                        alt={'ThunderCloud'}
-                        style={{ width: '26px', height: '26px', borderRadius: '5px', background: '#000', objectFit: 'contain' }}
-                    />
-                    {!isCompact && (
-                        <span
-                            style={{
-                                fontSize: '12px',
-                                fontWeight: 700,
-                                letterSpacing: '0.07em',
-                                textTransform: 'uppercase',
-                                color: 'var(--tc-text)',
-                            }}
-                        >
-                            ThunderCloud
-                        </span>
-                    )}
-                </div>
+        <div className={'hp-shell'}>
+            {mobileOpen && (
+                <div className={'hp-mobile-backdrop lg:hidden'} onClick={() => setMobileOpen(false)} />
+            )}
 
-                <nav style={{ flex: 1, overflowY: 'auto', padding: '10px 8px', display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    {!isCompact && <div className={'tc-sidebar-section'}>Panel</div>}
-                    <NavLink to={'/'} exact className={'tc-sidebar-link'} title={'Servers'}>
-                        <FontAwesomeIcon icon={faLayerGroup} fixedWidth />
-                        {!isCompact && <span>Servers</span>}
+            <aside
+                className={`hp-sidebar ${collapsed ? 'hp-sidebar--collapsed' : ''} ${
+                    mobileOpen ? 'hp-sidebar--mobile-open' : 'hidden lg:flex'
+                }`}
+            >
+                <Link to={'/'} className={'hp-sidebar-brand'} onClick={() => setMobileOpen(false)}>
+                    <HyperBrand displayName={displayName} collapsed={collapsed} />
+                </Link>
+
+                <nav className={'hp-sidebar-nav'}>
+                    <NavLink
+                        to={'/'}
+                        exact
+                        className={'hp-nav-item'}
+                        title={'My Servers'}
+                        onClick={() => setMobileOpen(false)}
+                    >
+                        <ServerStackIcon size={15} />
+                        {!collapsed && <span>My Servers</span>}
                     </NavLink>
 
-                    {!isCompact && <div className={'tc-sidebar-section'}>Account</div>}
-                    {routes.account
-                        .filter((route) => !!route.name)
-                        .map(({ path, name, exact = false }) => (
-                            <NavLink
-                                key={path}
-                                to={`/account/${path}`.replace('//', '/')}
-                                exact={exact}
-                                className={'tc-sidebar-link'}
-                                title={name}
+                    {[
+                        { label: 'Order Servers', url: prefs.orderServersUrl, Icon: ShoppingCartOutlineIcon },
+                        { label: 'Billing & Payments', url: prefs.billingUrl, Icon: WalletOutlineIcon },
+                        { label: 'Support Tickets', url: prefs.supportUrl, Icon: TicketOutlineIcon },
+                        { label: 'Knowledgebase', url: prefs.knowledgebaseUrl, Icon: BookOpenIcon },
+                        { label: 'Announcements', url: prefs.announcementsUrl, Icon: MegaphoneOutlineIcon },
+                        { label: 'Server Status', url: prefs.statusUrl, Icon: StatusSquareOutlineIcon },
+                        {
+                            label: 'Community / Discord',
+                            url: prefs.discordUrl?.trim() || 'https://discord.gg/',
+                            Icon: UsersOutlineIcon,
+                        },
+                    ].map(({ label, url, Icon }) => {
+                        const trimmed = (url || '').trim();
+                        const isExternal = /^https?:\/\//i.test(trimmed);
+                        return (
+                            <a
+                                key={label}
+                                href={trimmed || '#'}
+                                target={isExternal ? '_blank' : undefined}
+                                rel={isExternal ? 'noopener noreferrer' : undefined}
+                                className={'hp-nav-item'}
+                                title={label}
+                                onClick={(e) => {
+                                    if (!trimmed) e.preventDefault();
+                                    else setMobileOpen(false);
+                                }}
                             >
-                                <FontAwesomeIcon icon={ACCOUNT_ICONS[path] || faUser} fixedWidth />
-                                {!isCompact && <span>{name}</span>}
-                            </NavLink>
-                        ))}
-
-                    {rootAdmin && (
-                        <>
-                            {!isCompact && <div className={'tc-sidebar-section'}>System</div>}
-                            <a href={'/admin'} rel={'noreferrer'} className={'tc-sidebar-link'} title={'Admin'}>
-                                <FontAwesomeIcon icon={faCogs} fixedWidth />
-                                {!isCompact && <span>Admin</span>}
+                                <Icon size={15} />
+                                {!collapsed && <span>{label}</span>}
                             </a>
-                        </>
+                        );
+                    })}
+
+                    <div className={'hp-nav-divider'} />
+
+                    {/* Collapsible Account Settings group */}
+                    <button
+                        type={'button'}
+                        className={`hp-nav-group-btn ${isAccountRoute ? 'is-active' : ''}`}
+                        onClick={() => (collapsed ? updatePrefs({ sidebarCollapsed: false }) : setAccountOpen((v) => !v))}
+                        title={'Account Settings'}
+                    >
+                        <UserOutlineIcon size={15} />
+                        {!collapsed && (
+                            <>
+                                <span style={{ flex: 1 }}>Account Settings</span>
+                                {accountOpen ? (
+                                    <ChevronDownIcon size={13} style={{ opacity: 0.75 }} />
+                                ) : (
+                                    <ChevronRightIcon size={13} style={{ opacity: 0.75 }} />
+                                )}
+                            </>
+                        )}
+                    </button>
+
+                    {!collapsed && accountOpen && (
+                        <div className={'hp-nav-sublist'}>
+                            {accountItems.map(({ path, name, exact = false }) => {
+                                const Icon = ACCOUNT_ICONS[path] || UserOutlineIcon;
+                                return (
+                                    <NavLink
+                                        key={path}
+                                        to={`/account/${path}`.replace('//', '/')}
+                                        exact={exact}
+                                        className={'hp-nav-subitem'}
+                                        onClick={() => setMobileOpen(false)}
+                                    >
+                                        <Icon size={14} />
+                                        <span>{name}</span>
+                                    </NavLink>
+                                );
+                            })}
+                        </div>
                     )}
                 </nav>
+
+                <SidebarUserMenu collapsed={collapsed} />
             </aside>
 
-            <div className={'tc-main'}>
-                <NavigationBar />
-                <div className={'lg:hidden'}>
-                    {location.pathname.startsWith('/account') && (
-                        <SubNavigation>
-                            <div>
-                                {routes.account
-                                    .filter((route) => !!route.name)
-                                    .map(({ path, name, exact = false }) => (
-                                        <NavLink key={path} to={`/account/${path}`.replace('//', '/')} exact={exact}>
-                                            {name}
-                                        </NavLink>
-                                    ))}
-                            </div>
-                        </SubNavigation>
-                    )}
-                </div>
+            <div className={'hp-main'}>
+                <NavigationBar onToggleSidebar={handleToggleSidebar} />
                 <div style={{ flex: 1 }}>{content}</div>
             </div>
         </div>

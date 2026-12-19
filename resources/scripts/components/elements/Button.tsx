@@ -11,15 +11,23 @@ interface Props {
 }
 
 const ButtonStyle = styled.button<Omit<Props, 'isLoading'>>`
-    ${tw`relative inline-block rounded p-2 uppercase tracking-wide text-sm transition-all duration-150 border`};
+    ${tw`relative inline-block p-2 text-sm font-semibold transition-all duration-150 border`};
+    border-radius: 8px;
 
     ${(props) =>
         ((!props.isSecondary && !props.color) || props.color === 'primary') &&
         css<Props>`
-            ${(props) => !props.isSecondary && tw`bg-primary-500 border-primary-600 border text-primary-50`};
+            ${(props) =>
+                !props.isSecondary &&
+                css`
+                    background-color: var(--hp-primary);
+                    border-color: rgba(var(--hp-primary-rgb), 0.45);
+                    color: #ffffff;
+                `};
 
             &:hover:not(:disabled) {
-                ${tw`bg-primary-600 border-primary-700`};
+                background-color: var(--hp-primary-hover);
+                border-color: var(--hp-primary);
             }
         `};
 

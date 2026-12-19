@@ -96,7 +96,15 @@ const AllocationRow = ({ allocation }: Props) => {
             </div>
             <div className={'flex justify-end space-x-4 mt-4 w-full md:mt-0 md:w-48'}>
                 {allocation.isDefault ? (
-                    <Button size={Button.Sizes.Small} className={'!text-gray-50 !bg-blue-600'} disabled>
+                    <Button
+                        size={Button.Sizes.Small}
+                        style={{
+                            backgroundColor: 'var(--hp-primary)',
+                            borderColor: 'rgba(var(--hp-primary-rgb), 0.5)',
+                            color: '#ffffff',
+                        }}
+                        disabled
+                    >
                         Primary
                     </Button>
                 ) : (

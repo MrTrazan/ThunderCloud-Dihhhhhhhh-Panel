@@ -9,7 +9,10 @@ import DeleteScheduleButton from '@/components/server/schedules/DeleteScheduleBu
 import Can from '@/components/elements/Can';
 import useFlash from '@/plugins/useFlash';
 import { ServerContext } from '@/state/server';
-import PageContentBlock from '@/components/elements/PageContentBlock';
+import ServerContentBlock from '@/components/elements/ServerContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
+import ServerHeaderBar from '@/components/server/ServerHeaderBar';
+import { CalendarOutlineIcon } from '@/components/elements/HyperIcons';
 import tw from 'twin.macro';
 import { Button } from '@/components/elements/button/index';
 import ScheduleTaskRow from '@/components/server/schedules/ScheduleTaskRow';
@@ -23,9 +26,17 @@ interface Params {
 }
 
 const CronBox = ({ title, value }: { title: string; value: string }) => (
-    <div css={tw`bg-neutral-700 rounded p-3`}>
-        <p css={tw`text-neutral-300 text-sm`}>{title}</p>
-        <p css={tw`text-xl font-medium text-neutral-100`}>{value}</p>
+    <div
+        css={tw`rounded-lg p-3`}
+        style={{
+            backgroundColor: 'rgba(12, 10, 9, 0.78)',
+            border: '1px solid rgba(255, 255, 255, 0.07)',
+        }}
+    >
+        <p css={tw`text-xs uppercase tracking-wide`} style={{ color: '#a1a1aa' }}>
+            {title}
+        </p>
+        <p css={tw`text-xl font-semibold text-white mt-0.5`}>{value}</p>
     </div>
 );
 
@@ -78,19 +89,29 @@ export default () => {
     }, []);
 
     return (
-        <PageContentBlock title={'Schedules'}>
+        <ServerContentBlock title={'Schedules'}>
+            <PageHeader
+                icon={<CalendarOutlineIcon size={17} />}
+                title={'Schedule Details'}
+                subtitle={'Edit cron schedule timing and automated server tasks'}
+            />
+            <ServerHeaderBar />
             <FlashMessageRender byKey={'schedules'} css={tw`mb-4`} />
             {!schedule || isLoading ? (
                 <Spinner size={'large'} centered />
             ) : (
                 <>
                     <ScheduleCronRow cron={schedule.cron} css={tw`sm:hidden bg-neutral-700 rounded mb-4 p-3`} />
-                    <div css={tw`rounded shadow`}>
+                    <div className={'hp-card'} style={{ overflow: 'hidden' }}>
                         <div
-                            css={tw`sm:flex items-center bg-neutral-900 p-3 sm:p-6 border-b-4 border-neutral-600 rounded-t`}
+                            css={tw`sm:flex items-center p-4 sm:p-6`}
+                            style={{
+                                backgroundColor: 'rgba(12, 10, 9, 0.65)',
+                                borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+                            }}
                         >
                             <div css={tw`flex-1`}>
-                                <h3 css={tw`flex items-center text-neutral-100 text-2xl`}>
+                                <h3 css={tw`flex items-center text-white text-xl font-semibold flex-wrap gap-y-2`}>
                                     {schedule.name}
                                     {schedule.isProcessing ? (
                                         <span
@@ -103,19 +124,22 @@ export default () => {
                                         <ActivePill active={schedule.isActive} />
                                     )}
                                 </h3>
-                                <p css={tw`mt-1 text-sm text-neutral-200`}>
+                                <p css={tw`mt-1 text-sm`} style={{ color: '#a1a1aa' }}>
                                     Last run at:&nbsp;
                                     {schedule.lastRunAt ? (
                                         format(schedule.lastRunAt, "MMM do 'at' h:mma")
                                     ) : (
-                                        <span css={tw`text-neutral-300`}>n/a</span>
+                                        <span style={{ color: '#71717a' }}>n/a</span>
                                     )}
-                                    <span css={tw`ml-4 pl-4 border-l-4 border-neutral-600 py-px`}>
+                                    <span
+                                        css={tw`ml-4 pl-4 py-px`}
+                                        style={{ borderLeft: '1px solid rgba(255, 255, 255, 0.14)' }}
+                                    >
                                         Next run at:&nbsp;
                                         {schedule.nextRunAt ? (
                                             format(schedule.nextRunAt, "MMM do 'at' h:mma")
                                         ) : (
-                                            <span css={tw`text-neutral-300`}>n/a</span>
+                                            <span style={{ color: '#71717a' }}>n/a</span>
                                         )}
                                     </span>
                                 </p>
@@ -129,14 +153,14 @@ export default () => {
                                 </Can>
                             </div>
                         </div>
-                        <div css={tw`hidden sm:grid grid-cols-5 md:grid-cols-5 gap-4 mb-4 mt-4`}>
+                        <div css={tw`hidden sm:grid grid-cols-5 md:grid-cols-5 gap-3 p-4`}>
                             <CronBox title={'Minute'} value={schedule.cron.minute} />
                             <CronBox title={'Hour'} value={schedule.cron.hour} />
                             <CronBox title={'Day (Month)'} value={schedule.cron.dayOfMonth} />
                             <CronBox title={'Month'} value={schedule.cron.month} />
                             <CronBox title={'Day (Week)'} value={schedule.cron.dayOfWeek} />
                         </div>
-                        <div css={tw`bg-neutral-700 rounded-b`}>
+                        <div style={{ borderTop: schedule.tasks.length > 0 ? '1px solid rgba(255, 255, 255, 0.06)' : undefined }}>
                             {schedule.tasks.length > 0
                                 ? schedule.tasks
                                       .sort((a, b) =>
@@ -168,6 +192,6 @@ export default () => {
                     </div>
                 </>
             )}
-        </PageContentBlock>
+        </ServerContentBlock>
     );
 };

@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import Spinner from '@/components/elements/Spinner';
 import { useFlashKey } from '@/plugins/useFlash';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
+import ServerHeaderBar from '@/components/server/ServerHeaderBar';
+import { NetworkOutlineIcon } from '@/components/elements/HyperIcons';
 import { ServerContext } from '@/state/server';
 import AllocationRow from '@/components/server/network/AllocationRow';
 import Button from '@/components/elements/Button';
@@ -52,6 +55,12 @@ const NetworkContainer = () => {
 
     return (
         <ServerContentBlock showFlashKey={'server:network'} title={'Network'}>
+            <PageHeader
+                icon={<NetworkOutlineIcon size={17} />}
+                title={'Network Allocations'}
+                subtitle={'Manage server IP addresses and port allocations'}
+            />
+            <ServerHeaderBar />
             {!data ? (
                 <Spinner size={'large'} centered />
             ) : (

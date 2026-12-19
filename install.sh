@@ -153,6 +153,7 @@ ensure_packages() {
   command -v tar >/dev/null 2>&1 || base_pkgs+=(tar)
   command -v openssl >/dev/null 2>&1 || base_pkgs+=(openssl)
   command -v gpg >/dev/null 2>&1 || base_pkgs+=(gnupg)
+  command -v crontab >/dev/null 2>&1 || base_pkgs+=(cron)
   command -v lsb_release >/dev/null 2>&1 || base_pkgs+=(lsb-release)
   command -v add-apt-repository >/dev/null 2>&1 || base_pkgs+=(software-properties-common)
   base_pkgs+=(ca-certificates apt-transport-https)
@@ -163,7 +164,7 @@ ensure_packages() {
   os_id="$(. /etc/os-release && echo "${ID}")"
 
   if [[ "${os_id}" == "ubuntu" ]]; then
-    if ! ls /etc/apt/sources.list.d/ondrej-ubuntu-php*.list >/dev/null 2>&1; then
+    if ! compgen -G "/etc/apt/sources.list.d/ondrej-ubuntu-php*.list" >/dev/null && ! compgen -G "/etc/apt/sources.list.d/ondrej-ubuntu-php*.sources" >/dev/null; then
       add-apt-repository -y ppa:ondrej/php
     fi
   else
@@ -198,6 +199,7 @@ ensure_packages() {
 
   start_mariadb
   ensure_service redis-server
+  ensure_service cron
   if [[ "${is_sandbox}" -eq 0 ]]; then
     ensure_service "php${PHP_VERSION}-fpm"
     ensure_service nginx
@@ -207,6 +209,19 @@ ensure_packages() {
     echo "==> Installing Composer..."
     curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin --filename=composer
   fi
+}
+
+extract_env_host() {
+  local env_file="$1"
+  if [[ ! -f "${env_file}" ]]; then
+    echo "_"
+    return
+  fi
+  local raw=""
+  raw="$(grep -E '^APP_URL=' "${env_file}" | head -n 1 | cut -d= -f2- | tr -d "\"'\r" || true)"
+  local host=""
+  host="$(strip_url "${raw}")"
+  echo "${host:-_}"
 }
 
 setup_queue_and_cron() {
@@ -241,7 +256,7 @@ EOF
   systemctl enable --now pteroq.service
 
   log_act "Updating root crontab with schedule:run"
-  local cron_line="* * * * * php ${PANEL_DIR}/artisan schedule:run >> /dev/null 2>&1"
+  local cron_line="* * * * * /usr/bin/php ${PANEL_DIR}/artisan schedule:run >> /dev/null 2>&1"
   local current_cron=""
   current_cron="$(crontab -l 2>/dev/null || true)"
   if ! grep -Fq "${PANEL_DIR}/artisan schedule:run" <<< "${current_cron}"; then
@@ -254,12 +269,20 @@ setup_nginx() {
   local use_ssl="$2"
   local php_sock="/run/php/php${PHP_VERSION}-fpm.sock"
 
+  local listen_ipv6=""
+  if [[ -f /proc/net/if_inet6 ]]; then
+    listen_ipv6="    listen [::]:80 default_server;"
+  fi
+
   rm -f /etc/nginx/sites-enabled/default
+
+  ensure_service "php${PHP_VERSION}-fpm"
 
   log_act "Writing file: /etc/nginx/sites-available/pterodactyl.conf"
   cat > /etc/nginx/sites-available/pterodactyl.conf <<EOF
 server {
-    listen 80;
+    listen 80 default_server;
+${listen_ipv6}
     server_name ${fqdn};
 
     root ${PANEL_DIR}/public;
@@ -273,6 +296,13 @@ server {
     location = /favicon.ico { access_log off; log_not_found off; }
     location = /robots.txt  { access_log off; log_not_found off; }
 
+    location ~* \.(?:css|js|jpg|jpeg|gif|png|webp|ico|svg|woff2?)$ {
+        expires 7d;
+        access_log off;
+        try_files \$uri =404;
+    }
+
+    server_tokens off;
     access_log off;
     error_log  /var/log/nginx/pterodactyl.app-error.log error;
 
@@ -306,7 +336,7 @@ EOF
   log_act "Enabling symlink: /etc/nginx/sites-enabled/pterodactyl.conf"
   ln -sf /etc/nginx/sites-available/pterodactyl.conf /etc/nginx/sites-enabled/pterodactyl.conf
   nginx -t
-  systemctl reload nginx
+  systemctl reload nginx || systemctl restart nginx
 
   if [[ "${use_ssl}" == "y" || "${use_ssl}" == "Y" ]]; then
     apt-get install -y certbot python3-certbot-nginx
@@ -317,9 +347,13 @@ EOF
 }
 
 fix_permissions() {
-  log_act "Setting permissions: chown www-data ${PANEL_DIR}, chmod 755 storage bootstrap/cache"
+  mkdir -p "${PANEL_DIR}/public/themes/thundercloud/uploads"
+  log_act "Setting permissions: chown www-data ${PANEL_DIR}, chmod 755 storage bootstrap/cache public/assets public/themes"
   chown -R www-data:www-data "${PANEL_DIR}" 2>/dev/null || true
   chmod -R 755 "${PANEL_DIR}/storage" "${PANEL_DIR}/bootstrap/cache"
+  [[ -d "${PANEL_DIR}/public/assets" ]] && chmod -R 755 "${PANEL_DIR}/public/assets" || true
+  [[ -d "${PANEL_DIR}/public/themes" ]] && chmod -R 755 "${PANEL_DIR}/public/themes" || true
+  [[ -d "${PANEL_DIR}/public/themes/thundercloud/uploads" ]] && chmod 775 "${PANEL_DIR}/public/themes/thundercloud/uploads" || true
 }
 
 SCRIPT_DIR=""
@@ -350,21 +384,48 @@ if [[ -f "${PANEL_DIR}/.env" ]]; then
 
   step "Installing PHP packages (Composer)" "~20-60s"
   log_act "Writing packages into: ${PANEL_DIR}/vendor/"
-  COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --profile
+  COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --optimize-autoloader --profile
   step "Running database migrations" "~5-15s"
   php artisan migrate --force
   step "Clearing caches and setting permissions" "~5s"
   php artisan view:clear
+  php artisan route:clear
   php artisan config:clear
   php artisan cache:clear
   fix_permissions
-  step "Restarting queue worker and panel" "~5s"
-  if [[ "${HAS_SYSTEMD}" -eq 1 ]]; then
-    systemctl restart pteroq.service 2>/dev/null || true
+  step "Verifying services, queue worker, and panel" "~5s"
+  UPDATE_SANDBOX=0
+  if [[ -n "${CODESANDBOX_SSE:-}" || -n "${CSB:-}" || "${HAS_SYSTEMD}" -eq 0 ]]; then
+    UPDATE_SANDBOX=1
+  fi
+  if [[ "${UPDATE_SANDBOX}" -eq 0 ]]; then
+    if [[ ! -f /etc/systemd/system/pteroq.service ]] || ! crontab -l 2>/dev/null | grep -Fq "${PANEL_DIR}/artisan schedule:run"; then
+      log_act "Repairing missing pteroq.service / schedule:run crontab"
+      setup_queue_and_cron 0
+    else
+      systemctl restart pteroq.service 2>/dev/null || true
+    fi
+    if [[ ! -L /etc/nginx/sites-enabled/pterodactyl.conf && ! -f /etc/nginx/sites-enabled/pterodactyl.conf ]]; then
+      EXISTING_HOST="$(extract_env_host "${PANEL_DIR}/.env")"
+      log_act "Repairing missing Nginx site (/etc/nginx/sites-enabled/pterodactyl.conf) for host '${EXISTING_HOST}'"
+      setup_nginx "${EXISTING_HOST}" "n"
+    else
+      ensure_service "php${PHP_VERSION}-fpm"
+      nginx -t && (systemctl reload nginx || systemctl restart nginx)
+    fi
+    if [[ "$(extract_env_host "${PANEL_DIR}/.env")" == *.boxd.sh ]] && ! grep -q '^TRUSTED_PROXIES=' "${PANEL_DIR}/.env"; then
+      log_act "Setting TRUSTED_PROXIES=* for boxd HTTPS proxy"
+      set_env_value "${PANEL_DIR}/.env" "TRUSTED_PROXIES" "*"
+      php artisan config:clear
+    fi
   fi
   php artisan queue:restart || true
   php artisan up
   echo "Done in $(elapsed)! ThunderCloud panel updated."
+  echo "  Admin Panel:    /admin"
+  echo "  Admin Theme:    /admin/theme"
+  echo "  Addon Settings: /admin/addons"
+  echo "  Monitoring:     /admin/logs/admin | /admin/overloads | /admin/logs/servers"
   exit 0
 fi
 
@@ -389,6 +450,7 @@ if [[ "${FQDN}" =~ -([0-9]+)\.csb\.app$ ]]; then
 fi
 
 USE_SSL="n"
+EXTERNAL_PROXY=0
 if [[ "${IS_SANDBOX}" -eq 1 ]]; then
   if [[ "${HAD_HTTPS}" -eq 1 || "${FQDN}" == *.csb.app ]]; then
     APP_URL="https://${FQDN}"
@@ -402,11 +464,31 @@ if [[ "${IS_SANDBOX}" -eq 1 ]]; then
   echo "==> Container/CodeSandbox detected — skipping Nginx/Certbot/systemd and serving on port ${SANDBOX_PORT}."
 else
   APP_URL="http://${FQDN}"
-  if [[ ! "${FQDN}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    USE_SSL="$(prompt_tty "Enable free HTTPS with Let's Encrypt? [Y/n]: " "Y")"
-    if [[ "${USE_SSL}" == "y" || "${USE_SSL}" == "Y" ]]; then
-      APP_URL="https://${FQDN}"
-    fi
+  if [[ "${FQDN}" == *.boxd.sh ]]; then
+    EXTERNAL_PROXY=1
+    APP_URL="https://${FQDN}"
+    echo "==> boxd.sh domain detected — configuring Nginx on port 80 behind boxd HTTPS proxy (TRUSTED_PROXIES=*)."
+  elif [[ ! "${FQDN}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "HTTPS mode:"
+    echo "  1) Free Let's Encrypt SSL (Certbot on this VDS)"
+    echo "  2) External HTTPS reverse proxy (Cloudflare / boxd / Caddy — skip Certbot)"
+    echo "  3) Plain HTTP only"
+    SSL_DEFAULT="1"
+    [[ "${HAD_HTTPS}" -eq 1 ]] && SSL_DEFAULT="2"
+    SSL_MODE="$(prompt_tty "Choose HTTPS mode [1/2/3] (default ${SSL_DEFAULT}): " "${SSL_DEFAULT}")"
+    case "${SSL_MODE}" in
+      2)
+        EXTERNAL_PROXY=1
+        APP_URL="https://${FQDN}"
+        ;;
+      3)
+        APP_URL="http://${FQDN}"
+        ;;
+      *)
+        USE_SSL="Y"
+        APP_URL="https://${FQDN}"
+        ;;
+    esac
   fi
 fi
 
@@ -428,8 +510,8 @@ mkdir -p "${PANEL_DIR}"
 if [[ -n "${SCRIPT_DIR}" && "${SCRIPT_DIR}" == "${PANEL_DIR}" ]]; then
   log_act "Already inside ${PANEL_DIR} — using existing files"
 elif [[ -n "${SCRIPT_DIR}" && -f "${SCRIPT_DIR}/artisan" && "${SCRIPT_DIR}" != "${PANEL_DIR}" ]]; then
-  log_act "Copying panel files: ${SCRIPT_DIR} -> ${PANEL_DIR}"
-  cp -a "${SCRIPT_DIR}/." "${PANEL_DIR}/"
+  log_act "Copying panel files: ${SCRIPT_DIR} -> ${PANEL_DIR} (excluding node_modules, .git, logs)"
+  tar -C "${SCRIPT_DIR}" --exclude='./node_modules' --exclude='./.git' --exclude='./storage/logs/*.log' -cf - . | tar -C "${PANEL_DIR}" -xf -
 elif [[ -f "${PANEL_DIR}/artisan" ]]; then
   log_act "Reusing existing panel files in ${PANEL_DIR}"
   if [[ -d "${PANEL_DIR}/.git" && ! -f "${PANEL_DIR}/.env.example" ]]; then
@@ -486,7 +568,7 @@ cp .env.example .env
 
 step "Installing PHP packages (Composer)" "~30-90s"
 log_act "Installing vendor/ dependencies (showing package progress)..."
-COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --profile
+COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --no-interaction --optimize-autoloader --profile
 
 step "Writing .env and generating app key" "~5s"
 log_act "Generating APP_KEY in ${PANEL_DIR}/.env"
@@ -506,8 +588,10 @@ set_env_value "${PANEL_DIR}/.env" "SESSION_DRIVER" "redis"
 set_env_value "${PANEL_DIR}/.env" "QUEUE_CONNECTION" "redis"
 set_env_value "${PANEL_DIR}/.env" "REDIS_HOST" "127.0.0.1"
 set_env_value "${PANEL_DIR}/.env" "REDIS_PORT" "6379"
-if [[ "${IS_SANDBOX}" -eq 1 ]]; then
-  log_act "Setting TRUSTED_PROXIES=* for container HTTPS proxy"
+HASH_SALT="$(openssl rand -hex 16)"
+set_env_value "${PANEL_DIR}/.env" "HASHIDS_SALT" "${HASH_SALT}"
+if [[ "${IS_SANDBOX}" -eq 1 || "${EXTERNAL_PROXY}" -eq 1 ]]; then
+  log_act "Setting TRUSTED_PROXIES=* for HTTPS reverse proxy"
   set_env_value "${PANEL_DIR}/.env" "TRUSTED_PROXIES" "*"
 fi
 
@@ -526,13 +610,16 @@ fix_permissions
 setup_queue_and_cron "${IS_SANDBOX}"
 
 php artisan config:clear
+php artisan route:clear
 php artisan view:clear
 php artisan cache:clear
 
 if [[ "${IS_SANDBOX}" -eq 1 ]]; then
   echo ""
   echo "Installed in $(elapsed)! Open: ${APP_URL}"
-  echo "Appearance settings: ${APP_URL}/account/appearance"
+  echo "Admin Panel:    ${APP_URL}/admin"
+  echo "Admin Theme:    ${APP_URL}/admin/theme"
+  echo "Addon Settings: ${APP_URL}/admin/addons"
   echo "Starting Laravel server on 0.0.0.0:${SANDBOX_PORT} (Ctrl+C to stop)..."
   exec php artisan serve --host=0.0.0.0 --port="${SANDBOX_PORT}"
 fi
@@ -542,6 +629,23 @@ setup_nginx "${FQDN}" "${USE_SSL}"
 fix_permissions
 
 echo ""
-echo "Installed in $(elapsed)! Open: ${APP_URL}"
-echo "Appearance settings: ${APP_URL}/account/appearance"
-echo "Database: ${DB_NAME} | User: ${DB_USER} (password stored in ${PANEL_DIR}/.env)"
+echo "Installed in $(elapsed)!"
+echo "  Panel:            ${APP_URL}"
+echo "  Login:            ${APP_URL}/auth/login"
+echo "  Register:         ${APP_URL}/auth/register"
+echo "  Admin Panel:      ${APP_URL}/admin"
+echo "  Admin Theme:      ${APP_URL}/admin/theme"
+echo "  Addon Settings:   ${APP_URL}/admin/addons"
+echo "  Admin Logs:       ${APP_URL}/admin/logs/admin"
+echo "  Server Overloads: ${APP_URL}/admin/overloads"
+echo "  Server Logs:      ${APP_URL}/admin/logs/servers"
+echo "  Database:         ${DB_NAME} | User: ${DB_USER} (password stored in ${PANEL_DIR}/.env)"
+if [[ ! -f "${PANEL_DIR}/public/assets/manifest.json" ]]; then
+  echo "  WARNING: public/assets/manifest.json is missing — run yarn build:production!" >&2
+fi
+echo ""
+echo "Next steps on your VDS:"
+echo "  1. Allow firewall ports: ufw allow 22,80,443/tcp (plus 8080 & 2022 if Wings runs on this host)"
+echo "  2. Log into ${APP_URL}/admin to configure mail/SMTP, locations, nodes, and Wings"
+echo "  3. Customize colors, logo, effects & links inside /admin -> Admin Theme"
+echo "  4. Manage registration & UI flags inside /admin -> Addon Settings"

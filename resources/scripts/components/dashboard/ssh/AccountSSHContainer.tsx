@@ -3,12 +3,14 @@ import ContentBox from '@/components/elements/ContentBox';
 import SpinnerOverlay from '@/components/elements/SpinnerOverlay';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import PageContentBlock from '@/components/elements/PageContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
 import tw from 'twin.macro';
 import GreyRowBox from '@/components/elements/GreyRowBox';
 import { useSSHKeys } from '@/api/account/ssh-keys';
 import { useFlashKey } from '@/plugins/useFlash';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faKey } from '@fortawesome/free-solid-svg-icons';
+import { SquareTerminalIcon } from '@/components/elements/HyperIcons';
 import { format } from 'date-fns';
 import CreateSSHKeyForm from '@/components/dashboard/ssh/CreateSSHKeyForm';
 import DeleteSSHKeyButton from '@/components/dashboard/ssh/DeleteSSHKeyButton';
@@ -26,8 +28,13 @@ export default () => {
 
     return (
         <PageContentBlock title={'SSH Keys'}>
+            <PageHeader
+                icon={<SquareTerminalIcon size={17} />}
+                title={'Account SSH Keys'}
+                subtitle={'Manage your SSH keys for secure server access'}
+            />
             <FlashMessageRender byKey={'account'} />
-            <div css={tw`md:flex flex-nowrap my-10`}>
+            <div css={tw`md:flex flex-nowrap my-4`}>
                 <ContentBox title={'Add SSH Key'} css={tw`flex-none w-full md:w-1/2`}>
                     <CreateSSHKeyForm />
                 </ContentBox>

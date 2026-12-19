@@ -1,48 +1,63 @@
 import React from 'react';
 import Icon from '@/components/elements/Icon';
 import { IconDefinition } from '@fortawesome/free-solid-svg-icons';
-import classNames from 'classnames';
-import styles from './style.module.css';
-import useFitText from 'use-fit-text';
 import CopyOnClick from '@/components/elements/CopyOnClick';
 
 interface StatBlockProps {
     title: string;
     copyOnClick?: string;
     color?: string | undefined;
-    icon: IconDefinition;
+    icon: IconDefinition | React.ReactNode;
     children: React.ReactNode;
     className?: string;
 }
 
-export default ({ title, copyOnClick, icon, color, className, children }: StatBlockProps) => {
-    const { fontSize, ref } = useFitText({ minFontSize: 8, maxFontSize: 500 });
-
-    return (
-        <CopyOnClick text={copyOnClick}>
-            <div className={classNames(styles.stat_block, className)}>
-                <div className={classNames(styles.status_bar, color || 'bg-gray-700')} />
+export default ({ title, copyOnClick, icon, className, children }: StatBlockProps) => (
+    <CopyOnClick text={copyOnClick}>
+        <div
+            className={`hp-card ${className || ''}`}
+            style={{
+                padding: '13px 15px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '12px',
+                cursor: copyOnClick ? 'pointer' : 'default',
+                minWidth: 0,
+            }}
+        >
+            <div className={'hp-icon-box hp-icon-box--sm'}>
+                {React.isValidElement(icon) ? icon : <Icon icon={icon as IconDefinition} />}
+            </div>
+            <div style={{ flex: 1, minWidth: 0, overflow: 'visible' }}>
                 <div
-                    className={classNames(styles.icon)}
+                    className={'hp-mask hp-mask-smooth'}
                     style={{
-                        backgroundColor: 'var(--tc-accent-tint)',
-                        border: '1px solid var(--tc-accent-border-soft)',
-                        color: 'var(--tc-accent-400)',
+                        fontSize: '17.5px',
+                        fontWeight: 700,
+                        color: 'var(--hp-text-primary)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        lineHeight: 1.25,
+                        maxWidth: '100%',
+                        display: 'inline-block',
+                        verticalAlign: 'top',
                     }}
                 >
-                    <Icon icon={icon} style={{ color: 'var(--tc-accent-400)' }} />
+                    {children}
                 </div>
-                <div className={'flex flex-col justify-center overflow-hidden w-full'}>
-                    <p className={'font-header font-medium leading-tight text-xs md:text-sm text-gray-200'}>{title}</p>
-                    <div
-                        ref={ref}
-                        className={'h-[1.75rem] w-full font-semibold text-gray-50 truncate'}
-                        style={{ fontSize }}
-                    >
-                        {children}
-                    </div>
-                </div>
+                <p
+                    style={{
+                        fontSize: '13px',
+                        fontWeight: 500,
+                        color: 'var(--hp-primary)',
+                        margin: '2px 0 0',
+                        lineHeight: 1.2,
+                    }}
+                >
+                    {title}
+                </p>
             </div>
-        </CopyOnClick>
-    );
-};
+        </div>
+    </CopyOnClick>
+);

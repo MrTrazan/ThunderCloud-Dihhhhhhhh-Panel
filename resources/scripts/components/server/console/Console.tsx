@@ -14,46 +14,48 @@ import useEventListener from '@/plugins/useEventListener';
 import { debounce } from 'debounce';
 import { usePersistedState } from '@/plugins/usePersistedState';
 import { SocketEvent, SocketRequest } from '@/components/server/events';
+import { useHyperPrefs } from '@/lib/thundercloud';
 import classNames from 'classnames';
 import { ChevronDoubleRightIcon } from '@heroicons/react/solid';
 
 import 'xterm/css/xterm.css';
 import styles from './style.module.css';
 
-const theme = {
-    background: th`colors.black`.toString(),
+const terminalTheme = {
+    background: '#0e0d0c',
     cursor: 'transparent',
-    black: th`colors.black`.toString(),
-    red: '#E54B4B',
-    green: '#9ECE58',
-    yellow: '#FAED70',
-    blue: '#396FE2',
-    magenta: '#BB80B3',
-    cyan: '#2DDAFD',
-    white: '#d0d0d0',
-    brightBlack: 'rgba(255, 255, 255, 0.2)',
-    brightRed: '#FF5370',
-    brightGreen: '#C3E88D',
-    brightYellow: '#FFCB6B',
-    brightBlue: '#82AAFF',
-    brightMagenta: '#C792EA',
-    brightCyan: '#89DDFF',
+    black: '#0e0d0c',
+    red: '#ef4444',
+    green: '#22c55e',
+    yellow: '#eab308',
+    blue: '#3b82f6',
+    magenta: '#c084fc',
+    cyan: '#06b6d4',
+    white: '#e4e4e7',
+    brightBlack: 'rgba(255, 255, 255, 0.28)',
+    brightRed: '#f87171',
+    brightGreen: '#4ade80',
+    brightYellow: '#facc15',
+    brightBlue: '#60a5fa',
+    brightMagenta: '#d8b4fe',
+    brightCyan: '#22d3ee',
     brightWhite: '#ffffff',
-    selection: '#FAF089',
+    selection: 'rgba(255, 255, 255, 0.22)',
 };
 
 const terminalProps: ITerminalOptions = {
     disableStdin: true,
     cursorStyle: 'underline',
     allowTransparency: true,
-    fontSize: 12,
+    fontSize: 14,
+    lineHeight: 1.28,
     fontFamily: th('fontFamily.mono'),
-    rows: 30,
-    theme: theme,
+    rows: 24,
+    theme: terminalTheme,
 };
 
 export default () => {
-    const TERMINAL_PRELUDE = '\u001b[1m\u001b[33mcontainer@pterodactyl~ \u001b[0m';
+    const TERMINAL_PRELUDE = '\u001b[1m\u001b[33mcontainer@panel~ \u001b[0m';
     const ref = useRef<HTMLDivElement>(null);
     const terminal = useMemo(() => new Terminal({ ...terminalProps }), []);
     const fitAddon = new FitAddon();
@@ -68,56 +70,77 @@ export default () => {
     const isTransferring = ServerContext.useStoreState((state) => state.server.data!.isTransferring);
     const [history, setHistory] = usePersistedState<string[]>(`${serverId}:command_history`, []);
     const [historyIndex, setHistoryIndex] = useState(-1);
-    // SearchBarAddon has hardcoded z-index: 999 :(
+    const [prefs] = useHyperPrefs();
+    const [noiseFilter, setNoiseFilter] = useState('');
+    const [copyLabel, setCopyLabel] = useState('Copy Log');
+    const noiseFilterRef = useRef('');
+    const logBufferRef = useRef<string[]>([]);
+
+    useEffect(() => {
+        noiseFilterRef.current = noiseFilter;
+    }, [noiseFilter]);
     const zIndex = `
     .xterm-search-bar__addon {
         z-index: 10;
     }`;
 
-    const handleConsoleOutput = (line: string, prelude = false) =>
-        terminal.writeln((prelude ? TERMINAL_PRELUDE : '') + line.replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m');
+    const handleConsoleOutput = (line: string, prelude = false) => {
+        const clean = line.replace(/(?:\r\n|\r|\n)$/im, '');
+        // eslint-disable-next-line no-control-regex
+        const plain = clean.replace(/\u001b\[[0-9;]*m/g, '');
+        logBufferRef.current.push(plain);
+        if (logBufferRef.current.length > 600) {
+            logBufferRef.current.shift();
+        }
+        const filters = noiseFilterRef.current
+            .split(',')
+            .map((s) => s.trim().toLowerCase())
+            .filter(Boolean);
+        if (filters.length > 0 && filters.some((f) => plain.toLowerCase().includes(f))) {
+            return;
+        }
+        terminal.writeln((prelude ? TERMINAL_PRELUDE : '') + clean + '\u001b[0m');
+    };
+
+    const handleCopyLogs = async () => {
+        try {
+            await navigator.clipboard.writeText(logBufferRef.current.join('\n'));
+            setCopyLabel('Copied!');
+            setTimeout(() => setCopyLabel('Copy Log'), 1800);
+        } catch {
+            setCopyLabel('Copy failed');
+            setTimeout(() => setCopyLabel('Copy Log'), 1800);
+        }
+    };
 
     const handleTransferStatus = (status: string) => {
-        switch (status) {
-            // Sent by either the source or target node if a failure occurs.
-            case 'failure':
-                terminal.writeln(TERMINAL_PRELUDE + 'Transfer has failed.\u001b[0m');
-                return;
+        if (status === 'failure') {
+            terminal.writeln(TERMINAL_PRELUDE + 'Transfer has failed.\u001b[0m');
         }
     };
 
     const handleDaemonErrorOutput = (line: string) =>
-        terminal.writeln(
-            TERMINAL_PRELUDE + '\u001b[1m\u001b[41m' + line.replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m'
-        );
+        terminal.writeln(TERMINAL_PRELUDE + '\u001b[1m\u001b[41m' + line.replace(/(?:\r\n|\r|\n)$/im, '') + '\u001b[0m');
 
     const handlePowerChangeEvent = (state: string) =>
         terminal.writeln(TERMINAL_PRELUDE + 'Server marked as ' + state + '...\u001b[0m');
 
     const handleCommandKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key === 'ArrowUp') {
+        if (prefs.addons.commandHistory && e.key === 'ArrowUp') {
             const newIndex = Math.min(historyIndex + 1, history!.length - 1);
-
             setHistoryIndex(newIndex);
             e.currentTarget.value = history![newIndex] || '';
-
-            // By default up arrow will also bring the cursor to the start of the line,
-            // so we'll preventDefault to keep it at the end.
             e.preventDefault();
         }
-
-        if (e.key === 'ArrowDown') {
+        if (prefs.addons.commandHistory && e.key === 'ArrowDown') {
             const newIndex = Math.max(historyIndex - 1, -1);
-
             setHistoryIndex(newIndex);
             e.currentTarget.value = history![newIndex] || '';
         }
-
         const command = e.currentTarget.value;
         if (e.key === 'Enter' && command.length > 0) {
             setHistory((prevHistory) => [command, ...prevHistory!].slice(0, 32));
             setHistoryIndex(-1);
-
             instance && instance.send('send command', command);
             e.currentTarget.value = '';
         }
@@ -133,14 +156,10 @@ export default () => {
             terminal.loadAddon(scrollDownHelperAddon);
 
             terminal.open(ref.current);
-
-            // Activate Unicode 11 for proper emoji and special character width handling
             terminal.unicode.activeVersion = '11';
-
             fitAddon.fit();
             searchBar.addNewStyle(zIndex);
 
-            // Add support for capturing keys
             terminal.attachCustomKeyEventHandler((e: KeyboardEvent) => {
                 if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
                     document.execCommand('copy');
@@ -178,11 +197,9 @@ export default () => {
         };
 
         if (connected && instance) {
-            // Do not clear the console if the server is being transferred.
             if (!isTransferring) {
                 terminal.clear();
             }
-
             Object.keys(listeners).forEach((key: string) => {
                 instance.addListener(key, listeners[key]);
             });
@@ -201,9 +218,50 @@ export default () => {
     return (
         <div className={classNames(styles.terminal, 'relative')}>
             <SpinnerOverlay visible={!connected} size={'large'} />
-            <div
-                className={classNames(styles.container, styles.overflows_container, { 'rounded-b': !canSendCommands })}
-            >
+            {(prefs.addons.consoleFilters || prefs.addons.pasteRsSharing) && (
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                        padding: '8px 12px',
+                        backgroundColor: 'rgba(12, 10, 9, 0.92)',
+                        borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                        flexWrap: 'wrap',
+                    }}
+                >
+                    {prefs.addons.consoleFilters ? (
+                        <input
+                            type={'text'}
+                            value={noiseFilter}
+                            onChange={(e) => setNoiseFilter(e.target.value)}
+                            placeholder={'Console Filter: hide lines containing (comma-separated)...'}
+                            aria-label={'Console noise filter'}
+                            style={{
+                                height: '36px',
+                                padding: '0 12px',
+                                fontSize: '13.5px',
+                                flex: '1 1 240px',
+                                maxWidth: '460px',
+                            }}
+                        />
+                    ) : (
+                        <span />
+                    )}
+                    {prefs.addons.pasteRsSharing && (
+                        <button
+                            type={'button'}
+                            className={'hp-btn-dark'}
+                            onClick={handleCopyLogs}
+                            style={{ padding: '6px 14px', fontSize: '12.5px', borderRadius: '6px' }}
+                        >
+                            {copyLabel}
+                        </button>
+                    )}
+                </div>
+            )}
+            <div className={classNames(styles.container, styles.overflows_container)}>
                 <div className={'h-full'}>
                     <div id={styles.terminal} ref={ref} />
                 </div>
@@ -220,13 +278,8 @@ export default () => {
                         autoCorrect={'off'}
                         autoCapitalize={'none'}
                     />
-                    <div
-                        className={classNames(
-                            'text-gray-100 peer-focus:text-gray-50 peer-focus:animate-pulse',
-                            styles.command_icon
-                        )}
-                    >
-                        <ChevronDoubleRightIcon className={'w-4 h-4'} />
+                    <div className={styles.command_icon}>
+                        <ChevronDoubleRightIcon className={'w-5 h-5'} />
                     </div>
                 </div>
             )}

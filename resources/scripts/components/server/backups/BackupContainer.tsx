@@ -9,6 +9,9 @@ import tw from 'twin.macro';
 import getServerBackups, { Context as ServerBackupContext } from '@/api/swr/getServerBackups';
 import { ServerContext } from '@/state/server';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
+import ServerHeaderBar from '@/components/server/ServerHeaderBar';
+import { ArchiveOutlineIcon } from '@/components/elements/HyperIcons';
 import Pagination from '@/components/elements/Pagination';
 
 const BackupContainer = () => {
@@ -34,6 +37,12 @@ const BackupContainer = () => {
 
     return (
         <ServerContentBlock title={'Backups'}>
+            <PageHeader
+                icon={<ArchiveOutlineIcon size={17} />}
+                title={'Server Backups'}
+                subtitle={'Manage your server backups and create new ones to protect your data.'}
+            />
+            <ServerHeaderBar />
             <FlashMessageRender byKey={'backups'} css={tw`mb-4`} />
             <Pagination data={backups} onPageSelect={setPage}>
                 {({ items }) =>
@@ -56,7 +65,7 @@ const BackupContainer = () => {
             </Pagination>
             {backupLimit === 0 && (
                 <p css={tw`text-center text-sm text-neutral-300`}>
-                    Backups cannot be created for this server because the backup limit is set to 0.
+                    Backups cannot be created for this server.
                 </p>
             )}
             <Can action={'backup.create'}>

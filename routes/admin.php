@@ -8,6 +8,27 @@ Route::get('/', [Admin\BaseController::class, 'index'])->name('admin.index');
 
 /*
 |--------------------------------------------------------------------------
+| Hyper V1 Admin Theme & Addon Settings Routes (Admin Panel only)
+|--------------------------------------------------------------------------
+*/
+Route::get('/theme', [Admin\HyperThemeController::class, 'theme'])->name('admin.theme');
+Route::post('/theme', [Admin\HyperThemeController::class, 'saveTheme'])->name('admin.theme.save');
+Route::post('/theme/upload', [Admin\HyperThemeController::class, 'uploadLogo'])->name('admin.theme.upload');
+Route::post('/theme/upload-bg', [Admin\HyperThemeController::class, 'uploadBg'])->name('admin.theme.uploadBg');
+Route::get('/addons', [Admin\HyperThemeController::class, 'addons'])->name('admin.addons');
+Route::post('/addons', [Admin\HyperThemeController::class, 'saveAddons'])->name('admin.addons.save');
+
+/*
+|--------------------------------------------------------------------------
+| Admin Monitoring, Overload & Audit Log Routes (Admin Panel only)
+|--------------------------------------------------------------------------
+*/
+Route::get('/logs/admin', [Admin\AdminMonitoringController::class, 'adminLogs'])->name('admin.logs.admin');
+Route::get('/logs/servers', [Admin\AdminMonitoringController::class, 'serverCreateLogs'])->name('admin.logs.servers');
+Route::get('/overloads', [Admin\AdminMonitoringController::class, 'overloads'])->name('admin.overloads');
+
+/*
+|--------------------------------------------------------------------------
 | Location Controller Routes
 |--------------------------------------------------------------------------
 |

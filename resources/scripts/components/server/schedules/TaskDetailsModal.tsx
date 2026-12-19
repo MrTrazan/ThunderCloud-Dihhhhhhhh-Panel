@@ -17,6 +17,7 @@ import Select from '@/components/elements/Select';
 import ModalContext from '@/context/ModalContext';
 import asModal from '@/hoc/asModal';
 import FormikSwitch from '@/components/elements/FormikSwitch';
+import { CalendarOutlineIcon } from '@/components/elements/HyperIcons';
 
 interface Props {
     schedule: Schedule;
@@ -119,9 +120,21 @@ const TaskDetailsModal = ({ schedule, task }: Props) => {
             {({ isSubmitting, values }) => (
                 <Form css={tw`m-0`}>
                     <FlashMessageRender byKey={'schedule:task'} css={tw`mb-4`} />
-                    <h2 css={tw`text-2xl mb-6`}>{task ? 'Edit Task' : 'Create Task'}</h2>
-                    <div css={tw`flex`}>
-                        <div css={tw`mr-2 w-1/3`}>
+                    <div css={tw`flex items-center mb-6`} style={{ gap: '12px' }}>
+                        <span className={'hp-icon-box'}>
+                            <CalendarOutlineIcon size={17} />
+                        </span>
+                        <div>
+                            <h2 css={tw`text-lg font-semibold text-white leading-tight`}>
+                                {task ? 'Edit Task' : 'Create Task'}
+                            </h2>
+                            <p style={{ fontSize: '12px', color: 'rgba(var(--hp-primary-rgb), 0.88)', marginTop: '2px' }}>
+                                Configure automated server tasks
+                            </p>
+                        </div>
+                    </div>
+                    <div css={tw`flex flex-col sm:flex-row gap-4`}>
+                        <div css={tw`w-full sm:w-1/3`}>
                             <Label>Action</Label>
                             <ActionListener />
                             <FormikFieldWrapper name={'action'}>
@@ -132,7 +145,7 @@ const TaskDetailsModal = ({ schedule, task }: Props) => {
                                 </FormikField>
                             </FormikFieldWrapper>
                         </div>
-                        <div css={tw`flex-1 ml-6`}>
+                        <div css={tw`flex-1`}>
                             <Field
                                 name={'timeOffset'}
                                 label={'Time offset (in seconds)'}
@@ -176,7 +189,13 @@ const TaskDetailsModal = ({ schedule, task }: Props) => {
                             </div>
                         )}
                     </div>
-                    <div css={tw`mt-6 bg-neutral-700 border border-neutral-800 shadow-inner p-4 rounded`}>
+                    <div
+                        css={tw`mt-6 p-4 rounded-xl`}
+                        style={{
+                            backgroundColor: 'rgba(12, 10, 9, 0.72)',
+                            border: '1px solid rgba(255, 255, 255, 0.08)',
+                        }}
+                    >
                         <FormikSwitch
                             name={'continueOnFailure'}
                             description={'Future tasks will be run when this task fails.'}

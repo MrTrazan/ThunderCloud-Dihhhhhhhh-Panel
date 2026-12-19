@@ -11,6 +11,9 @@ import useFlash from '@/plugins/useFlash';
 import tw from 'twin.macro';
 import Fade from '@/components/elements/Fade';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
+import ServerHeaderBar from '@/components/server/ServerHeaderBar';
+import { DatabaseOutlineIcon } from '@/components/elements/HyperIcons';
 import { useDeepMemoize } from '@/plugins/useDeepMemoize';
 
 export default () => {
@@ -38,6 +41,12 @@ export default () => {
 
     return (
         <ServerContentBlock title={'Databases'}>
+            <PageHeader
+                icon={<DatabaseOutlineIcon size={17} />}
+                title={'Server Databases'}
+                subtitle={'Manage databases and connection credentials for this server'}
+            />
+            <ServerHeaderBar />
             <FlashMessageRender byKey={'databases'} css={tw`mb-4`} />
             {!databases.length && loading ? (
                 <Spinner size={'large'} centered />

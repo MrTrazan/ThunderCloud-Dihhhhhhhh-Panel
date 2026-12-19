@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useActivityLogs } from '@/api/server/activity';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
+import ServerHeaderBar from '@/components/server/ServerHeaderBar';
+import { ActivityIcon } from '@/components/elements/HyperIcons';
 import { useFlashKey } from '@/plugins/useFlash';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import Spinner from '@/components/elements/Spinner';
@@ -33,6 +36,12 @@ export default () => {
 
     return (
         <ServerContentBlock title={'Activity Log'}>
+            <PageHeader
+                icon={<ActivityIcon size={17} />}
+                title={'Server Activity'}
+                subtitle={'Review server actions, console commands, and user changes'}
+            />
+            <ServerHeaderBar />
             <FlashMessageRender byKey={'server:activity'} />
             {(filters.filters?.event || filters.filters?.ip) && (
                 <div className={'flex justify-end mb-2'}>
@@ -48,9 +57,11 @@ export default () => {
             {!data && isValidating ? (
                 <Spinner centered />
             ) : !data?.items.length ? (
-                <p className={'text-sm text-center text-gray-400'}>No activity logs available for this server.</p>
+                <div className={'hp-card'} style={{ padding: '32px 20px', textAlign: 'center', color: '#a1a1aa', fontSize: '13px' }}>
+                    No activity logs available for this server.
+                </div>
             ) : (
-                <div className={'bg-gray-700'}>
+                <div className={'hp-activity-card'}>
                     {data?.items.map((activity) => (
                         <ActivityLogEntry key={activity.id} activity={activity}>
                             <span />

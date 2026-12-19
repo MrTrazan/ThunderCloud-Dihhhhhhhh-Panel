@@ -13,6 +13,9 @@ import tw from 'twin.macro';
 import GreyRowBox from '@/components/elements/GreyRowBox';
 import { Button } from '@/components/elements/button/index';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
+import ServerHeaderBar from '@/components/server/ServerHeaderBar';
+import { CalendarOutlineIcon } from '@/components/elements/HyperIcons';
 
 export default () => {
     const match = useRouteMatch();
@@ -39,6 +42,12 @@ export default () => {
 
     return (
         <ServerContentBlock title={'Schedules'}>
+            <PageHeader
+                icon={<CalendarOutlineIcon size={17} />}
+                title={'Server Schedules'}
+                subtitle={'Automate server tasks with cron-based scheduling'}
+            />
+            <ServerHeaderBar />
             <FlashMessageRender byKey={'schedules'} css={tw`mb-4`} />
             {!schedules.length && loading ? (
                 <Spinner size={'large'} centered />

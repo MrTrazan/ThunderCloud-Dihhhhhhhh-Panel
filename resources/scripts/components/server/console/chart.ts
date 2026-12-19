@@ -7,34 +7,51 @@ import {
     LinearScale,
     LineElement,
     PointElement,
+    Tooltip as ChartTooltip,
 } from 'chart.js';
 import { DeepPartial } from 'ts-essentials';
 import { useEffect, useState } from 'react';
 import { deepmerge, deepmergeCustom } from 'deepmerge-ts';
 import { hexToRgba } from '@/lib/helpers';
-import { getThunderCloudPrefs } from '@/lib/thundercloud';
+import { getHyperPrefs, lightenHex } from '@/lib/thundercloud';
 
 function getAccentHex(variant: 'primary' | 'secondary' = 'primary'): string {
-    const isBlue = getThunderCloudPrefs().theme === 'blue';
-    if (isBlue) return variant === 'primary' ? '#3b82f6' : '#93c5fd';
-    return variant === 'primary' ? '#ef4444' : '#fca5a5';
+    const primary = getHyperPrefs().colors.primary;
+    return variant === 'primary' ? primary : lightenHex(primary, 0.34);
 }
 
 function getAccentFill(variant: 'primary' | 'secondary' = 'primary'): string {
-    const isBlue = getThunderCloudPrefs().theme === 'blue';
-    if (isBlue) return hexToRgba(variant === 'primary' ? '#1d4ed8' : '#2563eb', variant === 'primary' ? 0.35 : 0.16);
-    return hexToRgba(variant === 'primary' ? '#b91c1c' : '#dc2626', variant === 'primary' ? 0.35 : 0.16);
+    const primary = getHyperPrefs().colors.primary;
+    return hexToRgba(variant === 'primary' ? primary : lightenHex(primary, 0.25), variant === 'primary' ? 0.24 : 0.14);
 }
 
-ChartJS.register(LineElement, PointElement, Filler, LinearScale);
+ChartJS.register(LineElement, PointElement, Filler, LinearScale, ChartTooltip);
 
 const options: ChartOptions<'line'> = {
     responsive: true,
     animation: false,
+    interaction: {
+        mode: 'index',
+        intersect: false,
+    },
     plugins: {
         legend: { display: false },
         title: { display: false },
-        tooltip: { enabled: false },
+        tooltip: {
+            enabled: true,
+            backgroundColor: 'rgba(14, 13, 12, 0.94)',
+            borderColor: 'rgba(255, 255, 255, 0.14)',
+            borderWidth: 1,
+            titleColor: '#a1a1aa',
+            bodyColor: '#ffffff',
+            padding: 9,
+            titleFont: { size: 12 },
+            bodyFont: { size: 12.5 },
+            displayColors: true,
+            callbacks: {
+                title: () => '',
+            },
+        },
     },
     layout: {
         padding: 0,
@@ -57,16 +74,16 @@ const options: ChartOptions<'line'> = {
             type: 'linear',
             grid: {
                 display: true,
-                color: '#1e1e26',
+                color: 'rgba(255, 255, 255, 0.06)',
                 drawBorder: false,
             },
             ticks: {
                 display: true,
                 count: 3,
-                color: '#71717a',
+                color: '#a1a1aa',
                 font: {
-                    family: 'Inter, system-ui, sans-serif',
-                    size: 11,
+                    family: 'Poppins, system-ui, sans-serif',
+                    size: 12,
                     weight: '400',
                 },
             },
@@ -77,7 +94,8 @@ const options: ChartOptions<'line'> = {
             radius: 0,
         },
         line: {
-            tension: 0.15,
+            tension: 0.22,
+            borderWidth: 2,
         },
     },
 };
@@ -121,12 +139,13 @@ interface UseChartOptions {
 }
 
 function useChart(label: string, opts?: UseChartOptions) {
-    const options = getOptions(
+    const chartOptions = getOptions(
         typeof opts?.options === 'number' ? { scales: { y: { min: 0, suggestedMax: opts.options } } } : opts?.options
     );
     const [data, setData] = useState(getEmptyData(label, opts?.sets || 1, opts?.callback));
 
     useEffect(() => {
+        if (opts?.callback) return;
         const onPrefs = () => {
             setData((state) => ({
                 ...state,
@@ -137,8 +156,12 @@ function useChart(label: string, opts?: UseChartOptions) {
                 })),
             }));
         };
+        window.addEventListener('hyper:prefs', onPrefs);
         window.addEventListener('tc:prefs', onPrefs);
-        return () => window.removeEventListener('tc:prefs', onPrefs);
+        return () => {
+            window.removeEventListener('hyper:prefs', onPrefs);
+            window.removeEventListener('tc:prefs', onPrefs);
+        };
     }, []);
 
     const push = (items: number | null | (number | null)[]) =>
@@ -163,7 +186,7 @@ function useChart(label: string, opts?: UseChartOptions) {
             })
         );
 
-    return { props: { data, options }, push, clear };
+    return { props: { data, options: chartOptions }, push, clear };
 }
 
 function useChartTickLabel(label: string, max: number, tickLabel: string, roundTo?: number) {

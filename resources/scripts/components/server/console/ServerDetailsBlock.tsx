@@ -1,41 +1,28 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-    faClock,
-    faCloudDownloadAlt,
-    faCloudUploadAlt,
-    faHdd,
-    faMemory,
-    faMicrochip,
-    faWifi,
-} from '@fortawesome/free-solid-svg-icons';
+    ClockOutlineIcon,
+    CpuOutlineIcon,
+    HardDriveOutlineIcon,
+    MemoryOutlineIcon,
+    NetworkOutlineIcon,
+    WifiOutlineIcon,
+} from '@/components/elements/HyperIcons';
 import { bytesToString, ip, mbToBytes } from '@/lib/formatters';
 import { ServerContext } from '@/state/server';
 import { SocketEvent, SocketRequest } from '@/components/server/events';
 import UptimeDuration from '@/components/server/UptimeDuration';
 import StatBlock from '@/components/server/console/StatBlock';
 import useWebsocketEvent from '@/plugins/useWebsocketEvent';
-import classNames from 'classnames';
 import { capitalize } from '@/lib/strings';
 
 type Stats = Record<'memory' | 'cpu' | 'disk' | 'uptime' | 'rx' | 'tx', number>;
 
-const getBackgroundColor = (value: number, max: number | null): string | undefined => {
-    const delta = !max ? 0 : value / max;
-
-    if (delta > 0.8) {
-        if (delta > 0.9) {
-            return 'bg-red-500';
-        }
-        return 'bg-yellow-500';
-    }
-
-    return undefined;
-};
-
 const Limit = ({ limit, children }: { limit: string | null; children: React.ReactNode }) => (
     <>
         {children}
-        <span className={'ml-1 text-gray-300 text-[70%] select-none'}>/ {limit || <>&infin;</>}</span>
+        <span style={{ marginLeft: '5px', color: '#a1a1aa', fontSize: '72%', fontWeight: 500 }}>
+            / {limit || <>&infin;</>}
+        </span>
     </>
 );
 
@@ -57,47 +44,37 @@ const ServerDetailsBlock = ({ className }: { className?: string }) => {
     );
 
     const allocation = ServerContext.useStoreState((state) => {
-        const match = state.server.data!.allocations.find((allocation) => allocation.isDefault);
-
+        const match = state.server.data!.allocations.find((a) => a.isDefault);
         return !match ? 'n/a' : `${match.alias || ip(match.ip)}:${match.port}`;
     });
 
     useEffect(() => {
-        if (!connected || !instance) {
-            return;
-        }
-
+        if (!connected || !instance) return;
         instance.send(SocketRequest.SEND_STATS);
     }, [instance, connected]);
 
     useWebsocketEvent(SocketEvent.STATS, (data) => {
-        let stats: any = {};
         try {
-            stats = JSON.parse(data);
-        } catch (e) {
-            return;
+            const parsed = JSON.parse(data);
+            setStats({
+                memory: parsed.memory_bytes,
+                cpu: parsed.cpu_absolute,
+                disk: parsed.disk_bytes,
+                tx: parsed.network.tx_bytes,
+                rx: parsed.network.rx_bytes,
+                uptime: parsed.uptime || 0,
+            });
+        } catch {
+            // ignore
         }
-
-        setStats({
-            memory: stats.memory_bytes,
-            cpu: stats.cpu_absolute,
-            disk: stats.disk_bytes,
-            tx: stats.network.tx_bytes,
-            rx: stats.network.rx_bytes,
-            uptime: stats.uptime || 0,
-        });
     });
 
     return (
-        <div className={classNames('grid grid-cols-6 gap-2 md:gap-4', className)}>
-            <StatBlock icon={faWifi} title={'Address'} copyOnClick={allocation}>
+        <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 ${className || ''}`}>
+            <StatBlock icon={<WifiOutlineIcon size={16} />} title={'Address'} copyOnClick={allocation}>
                 {allocation}
             </StatBlock>
-            <StatBlock
-                icon={faClock}
-                title={'Uptime'}
-                color={getBackgroundColor(status === 'running' ? 0 : status !== 'offline' ? 9 : 10, 10)}
-            >
+            <StatBlock icon={<ClockOutlineIcon size={16} />} title={'Uptime'}>
                 {status === null ? (
                     'Offline'
                 ) : stats.uptime > 0 ? (
@@ -106,32 +83,33 @@ const ServerDetailsBlock = ({ className }: { className?: string }) => {
                     capitalize(status)
                 )}
             </StatBlock>
-            <StatBlock icon={faMicrochip} title={'CPU Load'} color={getBackgroundColor(stats.cpu, limits.cpu)}>
+            <StatBlock icon={<CpuOutlineIcon size={16} />} title={'CPU Load'}>
                 {status === 'offline' ? (
-                    <span className={'text-gray-400'}>Offline</span>
+                    <span style={{ color: '#a1a1aa' }}>Offline</span>
                 ) : (
                     <Limit limit={textLimits.cpu}>{stats.cpu.toFixed(2)}%</Limit>
                 )}
             </StatBlock>
-            <StatBlock
-                icon={faMemory}
-                title={'Memory'}
-                color={getBackgroundColor(stats.memory / 1024, limits.memory * 1024)}
-            >
+            <StatBlock icon={<MemoryOutlineIcon size={16} />} title={'Memory'}>
                 {status === 'offline' ? (
-                    <span className={'text-gray-400'}>Offline</span>
+                    <span style={{ color: '#a1a1aa' }}>Offline</span>
                 ) : (
                     <Limit limit={textLimits.memory}>{bytesToString(stats.memory)}</Limit>
                 )}
             </StatBlock>
-            <StatBlock icon={faHdd} title={'Disk'} color={getBackgroundColor(stats.disk / 1024, limits.disk * 1024)}>
+            <StatBlock icon={<HardDriveOutlineIcon size={16} />} title={'DISK'}>
                 <Limit limit={textLimits.disk}>{bytesToString(stats.disk)}</Limit>
             </StatBlock>
-            <StatBlock icon={faCloudDownloadAlt} title={'Network (Inbound)'}>
-                {status === 'offline' ? <span className={'text-gray-400'}>Offline</span> : bytesToString(stats.rx)}
-            </StatBlock>
-            <StatBlock icon={faCloudUploadAlt} title={'Network (Outbound)'}>
-                {status === 'offline' ? <span className={'text-gray-400'}>Offline</span> : bytesToString(stats.tx)}
+            <StatBlock icon={<NetworkOutlineIcon size={16} />} title={'Network In / Out'}>
+                {status === 'offline' ? (
+                    <span style={{ color: '#a1a1aa' }}>Offline</span>
+                ) : (
+                    <>
+                        {bytesToString(stats.rx)}
+                        <span style={{ margin: '0 4px', color: '#737373' }}>/</span>
+                        {bytesToString(stats.tx)}
+                    </>
+                )}
             </StatBlock>
         </div>
     );

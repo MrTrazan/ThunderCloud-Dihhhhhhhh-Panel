@@ -1,15 +1,14 @@
 import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
+import { KeyOutlineIcon } from '@/components/elements/HyperIcons';
 import requestPasswordResetEmail from '@/api/auth/requestPasswordResetEmail';
 import { httpErrorToHuman } from '@/api/http';
 import LoginFormContainer from '@/components/auth/LoginFormContainer';
 import { useStoreState } from 'easy-peasy';
-import Field from '@/components/elements/Field';
-import { Formik, FormikHelpers } from 'formik';
+import { ErrorMessage, Field as FormikField, Formik, FormikHelpers } from 'formik';
 import { object, string } from 'yup';
-import tw from 'twin.macro';
-import Button from '@/components/elements/Button';
 import Reaptcha from 'reaptcha';
 import useFlash from '@/plugins/useFlash';
 
@@ -31,16 +30,12 @@ export default () => {
     const handleSubmission = ({ email }: Values, { setSubmitting, resetForm }: FormikHelpers<Values>) => {
         clearFlashes();
 
-        // If there is no token in the state yet, request the token and then abort this submit request
-        // since it will be re-submitted when the recaptcha data is returned by the component.
         if (recaptchaEnabled && !token) {
             ref.current!.execute().catch((error) => {
                 console.error(error);
-
                 setSubmitting(false);
                 addFlash({ type: 'error', title: 'Error', message: httpErrorToHuman(error) });
             });
-
             return;
         }
 
@@ -56,7 +51,6 @@ export default () => {
             .then(() => {
                 setToken('');
                 if (ref.current) ref.current.reset();
-
                 setSubmitting(false);
             });
     };
@@ -72,39 +66,82 @@ export default () => {
             })}
         >
             {({ isSubmitting, setSubmitting, submitForm }) => (
-                <LoginFormContainer title={'Request Password Reset'} css={tw`w-full flex`}>
-                    <Field
-                        label={'Email'}
-                        description={
-                            'Enter your account email address to receive instructions on resetting your password.'
-                        }
-                        name={'email'}
-                        type={'email'}
-                    />
-                    <div css={tw`mt-6`}>
-                        <Button type={'submit'} size={'xlarge'} disabled={isSubmitting} isLoading={isSubmitting}>
-                            Send Email
-                        </Button>
-                    </div>
-                    {recaptchaEnabled && (
-                        <Reaptcha
-                            ref={ref}
-                            size={'invisible'}
-                            sitekey={siteKey || '_invalid_key'}
-                            onVerify={(response) => {
-                                setToken(response);
-                                submitForm();
+                <LoginFormContainer
+                    icon={<KeyOutlineIcon size={17} />}
+                    title={'Request Password Reset'}
+                    subtitle={'Enter your email to reset your password'}
+                    className={'w-full'}
+                >
+                    <div>
+                        <label
+                            htmlFor={'email'}
+                            style={{
+                                display: 'block',
+                                fontSize: '12.5px',
+                                fontWeight: 600,
+                                color: 'var(--hp-text-primary)',
+                                marginBottom: '7px',
                             }}
-                            onExpire={() => {
-                                setSubmitting(false);
-                                setToken('');
+                        >
+                            Email
+                        </label>
+                        <FormikField
+                            id={'email'}
+                            name={'email'}
+                            type={'email'}
+                            autoComplete={'email'}
+                            disabled={isSubmitting}
+                            style={{
+                                width: '100%',
+                                height: '42px',
+                                padding: '0 13px',
+                                fontSize: '13px',
                             }}
                         />
-                    )}
-                    <div css={tw`mt-6 text-center`}>
+                        <p style={{ fontSize: '11.5px', color: '#a1a1aa', marginTop: '7px', lineHeight: 1.45 }}>
+                            Enter your account email address to receive instructions on resetting your password.
+                        </p>
+                        <ErrorMessage name={'email'}>
+                            {(msg) => (
+                                <p style={{ fontSize: '11.5px', color: 'var(--hp-primary)', marginTop: '5px' }}>{msg}</p>
+                            )}
+                        </ErrorMessage>
+                    </div>
+
+                    {recaptchaEnabled &&
+                        createPortal(
+                            <Reaptcha
+                                ref={ref}
+                                size={'invisible'}
+                                sitekey={siteKey || '_invalid_key'}
+                                onVerify={(response) => {
+                                    setToken(response);
+                                    submitForm();
+                                }}
+                                onExpire={() => {
+                                    setSubmitting(false);
+                                    setToken('');
+                                }}
+                            />,
+                            document.body
+                        )}
+
+                    <div style={{ marginTop: '18px' }}>
+                        <button
+                            type={'submit'}
+                            disabled={isSubmitting}
+                            className={'hp-btn-primary'}
+                            style={{ width: '100%', height: '42px', fontSize: '13.5px' }}
+                        >
+                            {isSubmitting ? 'Sending...' : 'Send Email'}
+                        </button>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '16px' }}>
                         <Link
                             to={'/auth/login'}
-                            css={tw`text-xs text-neutral-400 tracking-wide uppercase no-underline hover:text-neutral-200`}
+                            className={'hp-btn-dark'}
+                            style={{ padding: '8px 18px', fontSize: '12px' }}
                         >
                             Return to Login
                         </Link>

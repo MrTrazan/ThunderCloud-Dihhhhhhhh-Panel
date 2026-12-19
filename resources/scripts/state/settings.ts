@@ -1,4 +1,5 @@
 import { action, Action } from 'easy-peasy';
+import type { HyperPrefs } from '@/lib/thundercloud';
 
 export interface SiteSettings {
     name: string;
@@ -7,6 +8,7 @@ export interface SiteSettings {
         enabled: boolean;
         siteKey: string;
     };
+    hyperPrefs?: Partial<HyperPrefs>;
 }
 
 export interface SettingsStore {

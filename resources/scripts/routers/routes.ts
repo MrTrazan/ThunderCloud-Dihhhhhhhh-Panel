@@ -10,10 +10,13 @@ import FileManagerContainer from '@/components/server/files/FileManagerContainer
 import SettingsContainer from '@/components/server/settings/SettingsContainer';
 import AccountOverviewContainer from '@/components/dashboard/AccountOverviewContainer';
 import AppearanceContainer from '@/components/dashboard/AppearanceContainer';
+import AdminThemeContainer from '@/components/dashboard/AdminThemeContainer';
+import AddonSettingsContainer from '@/components/dashboard/AddonSettingsContainer';
 import AccountApiContainer from '@/components/dashboard/AccountApiContainer';
 import AccountSSHContainer from '@/components/dashboard/ssh/AccountSSHContainer';
 import ActivityLogContainer from '@/components/dashboard/activity/ActivityLogContainer';
 import ServerActivityLogContainer from '@/components/server/ServerActivityLogContainer';
+import McUtilsContainer from '@/components/server/mcutils/McUtilsContainer';
 
 // Each of the router files is already code split out appropriately — so
 // all of the items above will only be loaded in when that router is loaded.
@@ -70,6 +73,16 @@ export default {
             path: '/appearance',
             name: 'Appearance',
             component: AppearanceContainer,
+        },
+        {
+            path: '/admin-theme',
+            name: undefined,
+            component: AdminThemeContainer,
+        },
+        {
+            path: '/addons',
+            name: undefined,
+            component: AddonSettingsContainer,
         },
     ],
     server: [
@@ -139,6 +152,12 @@ export default {
             permission: ['settings.*', 'file.sftp'],
             name: 'Settings',
             component: SettingsContainer,
+        },
+        {
+            path: '/mc-utils/:tab?',
+            permission: 'file.*',
+            name: 'Mc Utils',
+            component: McUtilsContainer,
         },
         {
             path: '/activity',

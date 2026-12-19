@@ -14,7 +14,8 @@ import AuthenticatedRoute from '@/components/elements/AuthenticatedRoute';
 import { ServerContext } from '@/state/server';
 import '@/assets/tailwind.css';
 import '@/assets/css/thundercloud.css';
-import { applyThunderCloudPrefs } from '@/lib/thundercloud';
+import { applyHyperPrefs } from '@/lib/thundercloud';
+import HyperBackground from '@/components/elements/HyperBackground';
 import Spinner from '@/components/elements/Spinner';
 
 const DashboardRouter = lazy(() => import(/* webpackChunkName: "dashboard" */ '@/routers/DashboardRouter'));
@@ -38,7 +39,7 @@ interface ExtendedWindow extends Window {
 }
 
 setupInterceptors(history);
-applyThunderCloudPrefs();
+applyHyperPrefs();
 
 const App = () => {
     const { PterodactylUser, SiteConfiguration } = window as ExtendedWindow;
@@ -62,9 +63,10 @@ const App = () => {
     return (
         <>
             <GlobalStylesheet />
+            <HyperBackground />
             <StoreProvider store={store}>
                 <ProgressBar />
-                <div css={tw`mx-auto w-auto`}>
+                <div className={'hp-drawer-frame'} css={tw`mx-auto w-auto`}>
                     <Router history={history}>
                         <Switch>
                             <Route path={'/auth'}>

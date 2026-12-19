@@ -3,15 +3,19 @@
 namespace Pterodactyl\Http\ViewComposers;
 
 use Illuminate\View\View;
+use Pterodactyl\Support\HyperThemeDefaults;
 use Pterodactyl\Services\Helpers\AssetHashService;
+use Pterodactyl\Contracts\Repository\SettingsRepositoryInterface;
 
 class AssetComposer
 {
     /**
      * AssetComposer constructor.
      */
-    public function __construct(private AssetHashService $assetHashService)
-    {
+    public function __construct(
+        private AssetHashService $assetHashService,
+        private SettingsRepositoryInterface $settings,
+    ) {
     }
 
     /**
@@ -27,6 +31,7 @@ class AssetComposer
                 'enabled' => config('recaptcha.enabled', false),
                 'siteKey' => config('recaptcha.website_key') ?? '',
             ],
+            'hyperPrefs' => HyperThemeDefaults::safeRead($this->settings),
         ]);
     }
 }

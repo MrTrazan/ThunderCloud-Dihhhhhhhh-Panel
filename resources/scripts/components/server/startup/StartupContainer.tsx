@@ -3,6 +3,9 @@ import TitledGreyBox from '@/components/elements/TitledGreyBox';
 import tw from 'twin.macro';
 import VariableBox from '@/components/server/startup/VariableBox';
 import ServerContentBlock from '@/components/elements/ServerContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
+import ServerHeaderBar from '@/components/server/ServerHeaderBar';
+import { RocketOutlineIcon } from '@/components/elements/HyperIcons';
 import getServerStartup from '@/api/swr/getServerStartup';
 import Spinner from '@/components/elements/Spinner';
 import { ServerError } from '@/components/elements/ScreenBlock';
@@ -84,10 +87,25 @@ const StartupContainer = () => {
         )
     ) : (
         <ServerContentBlock title={'Startup Settings'} showFlashKey={'startup:image'}>
+            <PageHeader
+                icon={<RocketOutlineIcon size={17} />}
+                title={'Startup Configuration'}
+                subtitle={'Configure startup command, Docker image, and environment variables for your server.'}
+            />
+            <ServerHeaderBar />
             <div css={tw`md:flex`}>
                 <TitledGreyBox title={'Startup Command'} css={tw`flex-1`}>
                     <div css={tw`px-1 py-2`}>
-                        <p css={tw`font-mono bg-neutral-900 rounded py-2 px-4`}>{data.invocation}</p>
+                        <p
+                            css={tw`font-mono rounded py-2.5 px-4 text-xs break-all`}
+                            style={{
+                                backgroundColor: 'rgba(12, 10, 9, 0.85)',
+                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                color: '#e4e4e7',
+                            }}
+                        >
+                            {data.invocation}
+                        </p>
                     </div>
                 </TitledGreyBox>
                 <TitledGreyBox title={'Docker Image'} css={tw`flex-1 lg:flex-none lg:w-1/3 mt-8 md:mt-0 md:ml-10`}>

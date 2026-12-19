@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Button } from '@/components/elements/button/index';
+import { PlayOutlineIcon, RotateCwOutlineIcon, XCircleOutlineIcon } from '@/components/elements/HyperIcons';
 import Can from '@/components/elements/Can';
 import { ServerContext } from '@/state/server';
 import { PowerAction } from '@/components/server/console/ServerConsoleContainer';
@@ -37,7 +37,7 @@ export default ({ className }: PowerButtonProps) => {
     }, [status]);
 
     return (
-        <div className={className}>
+        <div className={className} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', flexWrap: 'wrap' }}>
             <Dialog.Confirm
                 open={open}
                 hideCloseIcon
@@ -48,28 +48,44 @@ export default ({ className }: PowerButtonProps) => {
             >
                 Forcibly stopping a server can lead to data corruption.
             </Dialog.Confirm>
+
             <Can action={'control.start'}>
-                <Button
-                    className={'flex-1'}
-                    disabled={status !== 'offline'}
+                <button
+                    type={'button'}
+                    className={'hp-btn-primary'}
+                    style={{ minWidth: '116px', padding: '10px 20px', fontSize: '13.5px', letterSpacing: '0.04em', borderRadius: '6px' }}
+                    disabled={!status || status !== 'offline'}
                     onClick={onButtonClick.bind(this, 'start')}
                 >
-                    Start
-                </Button>
+                    <PlayOutlineIcon size={14} />
+                    START
+                </button>
             </Can>
-            <Can action={'control.restart'}>
-                <Button.Text className={'flex-1'} disabled={!status} onClick={onButtonClick.bind(this, 'restart')}>
-                    Restart
-                </Button.Text>
-            </Can>
+
             <Can action={'control.stop'}>
-                <Button.Danger
-                    className={'flex-1'}
-                    disabled={status === 'offline'}
+                <button
+                    type={'button'}
+                    className={'hp-btn-danger'}
+                    style={{ minWidth: '116px', padding: '10px 20px', fontSize: '13.5px', letterSpacing: '0.04em', borderRadius: '6px' }}
+                    disabled={!status || status === 'offline'}
                     onClick={onButtonClick.bind(this, killable ? 'kill' : 'stop')}
                 >
-                    {killable ? 'Kill' : 'Stop'}
-                </Button.Danger>
+                    <XCircleOutlineIcon size={14} />
+                    {killable ? 'KILL' : 'STOP'}
+                </button>
+            </Can>
+
+            <Can action={'control.restart'}>
+                <button
+                    type={'button'}
+                    className={'hp-btn-white'}
+                    style={{ minWidth: '116px', padding: '10px 20px', fontSize: '13.5px', letterSpacing: '0.04em', borderRadius: '6px' }}
+                    disabled={!status}
+                    onClick={onButtonClick.bind(this, 'restart')}
+                >
+                    <RotateCwOutlineIcon size={14} />
+                    RESET
+                </button>
             </Can>
         </div>
     );

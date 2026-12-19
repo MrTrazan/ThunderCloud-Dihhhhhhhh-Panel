@@ -1,32 +1,68 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+    ChevronDownIcon,
+    LayoutGridIcon,
+    ServerStackIcon,
+    SortAscIcon,
+    SortDescIcon,
+    TypeOutlineIcon,
+    ViewListIcon,
+    ViewVerticalIcon,
+    ViewWideIcon,
+} from '@/components/elements/HyperIcons';
 import { Server } from '@/api/server/getServer';
 import getServers from '@/api/getServers';
 import ServerRow from '@/components/dashboard/ServerRow';
 import Spinner from '@/components/elements/Spinner';
 import PageContentBlock from '@/components/elements/PageContentBlock';
+import PageHeader from '@/components/elements/PageHeader';
 import useFlash from '@/plugins/useFlash';
 import { useStoreState } from 'easy-peasy';
 import { usePersistedState } from '@/plugins/usePersistedState';
-import Switch from '@/components/elements/Switch';
-import tw from 'twin.macro';
 import useSWR from 'swr';
 import { PaginatedResult } from '@/api/http';
 import Pagination from '@/components/elements/Pagination';
 import { useLocation } from 'react-router-dom';
+import { DashboardViewMode, useHyperPrefs } from '@/lib/thundercloud';
+
+type StatusFilter = 'all' | 'online' | 'offline';
 
 export default () => {
     const { search } = useLocation();
     const defaultPage = Number(new URLSearchParams(search).get('page') || '1');
 
+    const [prefs, updatePrefs] = useHyperPrefs();
     const [page, setPage] = useState(!isNaN(defaultPage) && defaultPage > 0 ? defaultPage : 1);
     const { clearFlashes, clearAndAddHttpError } = useFlash();
     const uuid = useStoreState((state) => state.user.data!.uuid);
     const rootAdmin = useStoreState((state) => state.user.data!.rootAdmin);
     const [showOnlyAdmin, setShowOnlyAdmin] = usePersistedState(`${uuid}:show_all_servers`, false);
+    const [pinnedIds, setPinnedIds] = usePersistedState<string[]>(`${uuid}:pinned_servers`, []);
+
+    const [sorterOpen, setSorterOpen] = useState(true);
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+    const [sortByName, setSortByName] = useState(false);
+    const [sortAsc, setSortAsc] = useState(true);
+    const [statusMap, setStatusMap] = useState<Record<string, boolean>>({});
 
     const { data: servers, error } = useSWR<PaginatedResult<Server>>(
         ['/api/client/servers', showOnlyAdmin && rootAdmin, page],
         () => getServers({ page, type: showOnlyAdmin && rootAdmin ? 'admin' : undefined })
+    );
+
+    const onStatsLoaded = useCallback((serverUuid: string, online: boolean) => {
+        setStatusMap((prev) => (prev[serverUuid] === online ? prev : { ...prev, [serverUuid]: online }));
+    }, []);
+
+    const onTogglePin = useCallback(
+        (serverUuid: string) => {
+            setPinnedIds((prev) => {
+                const list = prev || [];
+                return list.includes(serverUuid) ? list.filter((id) => id !== serverUuid) : [...list, serverUuid];
+            });
+        },
+        [setPinnedIds]
     );
 
     useEffect(() => {
@@ -41,9 +77,6 @@ export default () => {
     }, [servers?.pagination.currentPage]);
 
     useEffect(() => {
-        // Don't use react-router to handle changing this part of the URL, otherwise it
-        // triggers a needless re-render. We just want to track this in the URL incase the
-        // user refreshes the page.
         window.history.replaceState(null, document.title, `/${page <= 1 ? '' : `?page=${page}`}`);
     }, [page]);
 
@@ -52,37 +85,507 @@ export default () => {
         if (!error) clearFlashes('dashboard');
     }, [error]);
 
+    const counts = useMemo(() => {
+        const items = servers?.items || [];
+        let online = 0;
+        let offline = 0;
+        for (const s of items) {
+            if (statusMap[s.uuid]) online += 1;
+            else offline += 1;
+        }
+        return { all: items.length, online, offline };
+    }, [servers?.items, statusMap]);
+
+    const filterAndSort = (items: Server[]): Server[] => {
+        let out = items.filter((s) => {
+            if (statusFilter === 'online') return !!statusMap[s.uuid];
+            if (statusFilter === 'offline') return !statusMap[s.uuid];
+            return true;
+        });
+        out = [...out];
+        if (sortByName) {
+            out.sort((a, b) => a.name.localeCompare(b.name) * (sortAsc ? 1 : -1));
+        } else if (!sortAsc) {
+            out.reverse();
+        }
+        const pins = pinnedIds || [];
+        if (pins.length > 0) {
+            out.sort((a, b) => Number(pins.includes(b.uuid)) - Number(pins.includes(a.uuid)));
+        }
+        return out;
+    };
+
+    const viewOptions: { id: DashboardViewMode; Icon: React.ComponentType<{ size?: number }>; title: string }[] = [
+        { id: 'grid', Icon: ViewVerticalIcon, title: 'Vertical 3D Flip Card View' },
+        { id: 'wide', Icon: ViewWideIcon, title: 'Wide Card View' },
+        { id: 'list', Icon: ViewListIcon, title: 'Horizontal List View' },
+    ];
+
     return (
         <PageContentBlock title={'Dashboard'} showFlashKey={'dashboard'}>
-            {rootAdmin && (
-                <div css={tw`mb-2 flex justify-end items-center`}>
-                    <p css={tw`uppercase text-xs text-neutral-400 mr-2`}>
-                        {showOnlyAdmin ? "Showing others' servers" : 'Showing your servers'}
-                    </p>
-                    <Switch
-                        name={'show_all_servers'}
-                        defaultChecked={showOnlyAdmin}
-                        onChange={() => setShowOnlyAdmin((s) => !s)}
-                    />
+            <PageHeader icon={<ServerStackIcon size={17} />} title={'Dashboard'} subtitle={'Manage your game servers'} />
+
+            {/* Live Admin-Configured Dashboard Notice Banner */}
+            {prefs.addons.dashboardNotices && prefs.noticeEnabled && (prefs.noticeTitle || prefs.noticeBody) && (
+                <div
+                    className={'hp-card'}
+                    style={{
+                        padding: '14px 18px',
+                        marginBottom: '20px',
+                        borderColor:
+                            prefs.noticeType === 'success'
+                                ? 'rgba(34, 197, 94, 0.45)'
+                                : prefs.noticeType === 'warning'
+                                ? 'rgba(245, 158, 11, 0.45)'
+                                : prefs.noticeType === 'danger'
+                                ? 'rgba(239, 68, 68, 0.50)'
+                                : 'rgba(var(--hp-primary-rgb), 0.48)',
+                        backgroundColor:
+                            prefs.noticeType === 'success'
+                                ? 'rgba(34, 197, 94, 0.12)'
+                                : prefs.noticeType === 'warning'
+                                ? 'rgba(245, 158, 11, 0.12)'
+                                : prefs.noticeType === 'danger'
+                                ? 'rgba(239, 68, 68, 0.12)'
+                                : 'rgba(var(--hp-primary-rgb), 0.12)',
+                    }}
+                >
+                    {prefs.noticeTitle && (
+                        <div style={{ fontSize: '15.5px', fontWeight: 700, color: '#ffffff' }}>{prefs.noticeTitle}</div>
+                    )}
+                    {prefs.noticeBody && (
+                        <div style={{ fontSize: '14px', color: '#e4e4e7', marginTop: '2px', lineHeight: 1.45 }}>
+                            {prefs.noticeBody}
+                        </div>
+                    )}
                 </div>
             )}
+
+            {/* Exact Hyper V1 Centered Server Sorter Card */}
+            {prefs.addons.serverSorter && (
+            <motion.div
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+                style={{ display: 'flex', justifyContent: 'center', marginBottom: '30px' }}
+            >
+                <div className={'hp-card-accent'} style={{ width: '100%', maxWidth: '650px', padding: '16px 18px' }}>
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '10px',
+                            flexWrap: 'wrap',
+                        }}
+                    >
+                        <button
+                            type={'button'}
+                            onClick={() => setSorterOpen((v) => !v)}
+                            className={'hp-sorter-btn'}
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#ffffff',
+                                fontSize: '16.5px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                padding: 0,
+                            }}
+                        >
+                            <span>Server Sorter</span>
+                            <ChevronDownIcon
+                                size={14}
+                                style={{
+                                    color: 'var(--hp-primary)',
+                                    transform: sorterOpen ? 'rotate(0deg)' : 'rotate(180deg)',
+                                    transition: 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)',
+                                }}
+                            />
+                        </button>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <button
+                                type={'button'}
+                                className={'hp-btn-white hp-sorter-btn'}
+                                style={{ padding: '5.5px 13px', fontSize: '12.5px', letterSpacing: '0.04em', borderRadius: '7px' }}
+                                onClick={() => {
+                                    setStatusFilter('all');
+                                    setSortByName(false);
+                                    setSortAsc(true);
+                                }}
+                            >
+                                CLEAR
+                            </button>
+                            {rootAdmin && (
+                                <button
+                                    type={'button'}
+                                    className={'hp-btn-primary hp-sorter-btn'}
+                                    style={{ padding: '5.5px 14px', fontSize: '13px', borderRadius: '7px' }}
+                                    onClick={() => setShowOnlyAdmin((s) => !s)}
+                                >
+                                    {showOnlyAdmin ? 'Showing Others Servers' : 'Showing Your Servers'}
+                                </button>
+                            )}
+                        </div>
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                        {sorterOpen && (
+                            <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                                style={{ overflow: 'hidden' }}
+                            >
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        flexWrap: 'wrap',
+                                        marginTop: '13px',
+                                    }}
+                                >
+                                    <button
+                                        type={'button'}
+                                        className={'hp-btn-dark hp-sorter-btn'}
+                                        style={{
+                                            padding: '6.5px 12.5px',
+                                            fontSize: '13px',
+                                            borderColor:
+                                                statusFilter === 'all'
+                                                    ? 'rgba(var(--hp-primary-rgb), 0.72)'
+                                                    : 'rgba(255,255,255,0.1)',
+                                            background:
+                                                statusFilter === 'all'
+                                                    ? 'rgba(var(--hp-primary-rgb), 0.16)'
+                                                    : 'rgba(255,255,255,0.05)',
+                                            boxShadow:
+                                                statusFilter === 'all'
+                                                    ? '0 0 14px rgba(var(--hp-primary-rgb), 0.18)'
+                                                    : 'none',
+                                        }}
+                                        onClick={() => setStatusFilter('all')}
+                                    >
+                                        <LayoutGridIcon size={12} style={{ color: 'var(--hp-primary)' }} />
+                                        All Server : {counts.all}
+                                    </button>
+
+                                    <button
+                                        type={'button'}
+                                        className={'hp-btn-dark hp-sorter-btn'}
+                                        style={{
+                                            padding: '6.5px 12.5px',
+                                            fontSize: '13px',
+                                            borderColor:
+                                                statusFilter === 'online'
+                                                    ? 'rgba(34, 197, 94, 0.72)'
+                                                    : 'rgba(255,255,255,0.1)',
+                                            background:
+                                                statusFilter === 'online'
+                                                    ? 'rgba(34, 197, 94, 0.14)'
+                                                    : 'rgba(255,255,255,0.05)',
+                                            boxShadow:
+                                                statusFilter === 'online'
+                                                    ? '0 0 14px rgba(34, 197, 94, 0.18)'
+                                                    : 'none',
+                                        }}
+                                        onClick={() => setStatusFilter('online')}
+                                    >
+                                        <span className={'hp-dot-online'} />
+                                        Online : {counts.online}
+                                    </button>
+
+                                    <button
+                                        type={'button'}
+                                        className={'hp-btn-dark hp-sorter-btn'}
+                                        style={{
+                                            padding: '6.5px 12.5px',
+                                            fontSize: '13px',
+                                            borderColor:
+                                                statusFilter === 'offline'
+                                                    ? 'rgba(239, 68, 68, 0.72)'
+                                                    : 'rgba(255,255,255,0.1)',
+                                            background:
+                                                statusFilter === 'offline'
+                                                    ? 'rgba(239, 68, 68, 0.14)'
+                                                    : 'rgba(255,255,255,0.05)',
+                                            boxShadow:
+                                                statusFilter === 'offline'
+                                                    ? '0 0 14px rgba(239, 68, 68, 0.18)'
+                                                    : 'none',
+                                        }}
+                                        onClick={() => setStatusFilter('offline')}
+                                    >
+                                        <span className={'hp-dot-offline'} />
+                                        Offline : {counts.offline}
+                                    </button>
+
+                                    <button
+                                        type={'button'}
+                                        className={'hp-btn-dark hp-sorter-btn'}
+                                        style={{
+                                            padding: '6.5px 12.5px',
+                                            fontSize: '13px',
+                                            borderColor: sortByName
+                                                ? 'rgba(var(--hp-primary-rgb), 0.72)'
+                                                : 'rgba(255,255,255,0.1)',
+                                            background: sortByName
+                                                ? 'rgba(var(--hp-primary-rgb), 0.16)'
+                                                : 'rgba(255,255,255,0.05)',
+                                            boxShadow: sortByName
+                                                ? '0 0 14px rgba(var(--hp-primary-rgb), 0.18)'
+                                                : 'none',
+                                        }}
+                                        onClick={() => setSortByName((v) => !v)}
+                                    >
+                                        <TypeOutlineIcon size={12} style={{ color: 'var(--hp-primary)' }} />
+                                        By Name
+                                    </button>
+                                </div>
+
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        marginTop: '12px',
+                                        gap: '10px',
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            display: 'inline-flex',
+                                            gap: '4px',
+                                            padding: '3px',
+                                            borderRadius: '9px',
+                                            background: 'rgba(12,10,9,0.75)',
+                                            border: '1px solid rgba(255,255,255,0.08)',
+                                        }}
+                                    >
+                                        {[
+                                            { asc: true, title: 'Ascending', Icon: SortAscIcon },
+                                            { asc: false, title: 'Descending', Icon: SortDescIcon },
+                                        ].map((item) => {
+                                            const active = sortAsc === item.asc;
+                                            const Icon = item.Icon;
+                                            return (
+                                                <button
+                                                    key={item.title}
+                                                    type={'button'}
+                                                    onClick={() => setSortAsc(item.asc)}
+                                                    title={item.title}
+                                                    className={'hp-sorter-btn'}
+                                                    style={{
+                                                        position: 'relative',
+                                                        width: '34px',
+                                                        height: '30px',
+                                                        borderRadius: '7px',
+                                                        border: 'none',
+                                                        background: 'transparent',
+                                                        color: active ? '#fff' : '#a1a1aa',
+                                                        cursor: 'pointer',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                    }}
+                                                >
+                                                    {active && (
+                                                        <motion.span
+                                                            layoutId={'hp-sorter-dir-pill'}
+                                                            transition={{ type: 'spring', stiffness: 430, damping: 32 }}
+                                                            style={{
+                                                                position: 'absolute',
+                                                                inset: 0,
+                                                                borderRadius: '7px',
+                                                                background: 'var(--hp-primary)',
+                                                                boxShadow: '0 4px 14px rgba(var(--hp-primary-rgb), 0.36)',
+                                                            }}
+                                                        />
+                                                    )}
+                                                    <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}>
+                                                        <Icon size={14} />
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+
+                                    <div
+                                        style={{
+                                            display: 'inline-flex',
+                                            gap: '4px',
+                                            padding: '3px',
+                                            borderRadius: '9px',
+                                            background: 'rgba(12,10,9,0.75)',
+                                            border: '1px solid rgba(255,255,255,0.08)',
+                                        }}
+                                    >
+                                        {viewOptions.map((opt) => {
+                                            const active = prefs.dashboardView === opt.id;
+                                            const Icon = opt.Icon;
+                                            return (
+                                                <button
+                                                    key={opt.id}
+                                                    type={'button'}
+                                                    title={opt.title}
+                                                    onClick={() => updatePrefs({ dashboardView: opt.id })}
+                                                    className={'hp-sorter-btn'}
+                                                    style={{
+                                                        position: 'relative',
+                                                        width: '34px',
+                                                        height: '30px',
+                                                        borderRadius: '7px',
+                                                        border: 'none',
+                                                        background: 'transparent',
+                                                        color: active ? '#fff' : '#a1a1aa',
+                                                        cursor: 'pointer',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        justifyContent: 'center',
+                                                    }}
+                                                >
+                                                    {active && (
+                                                        <motion.span
+                                                            layoutId={'hp-sorter-view-pill'}
+                                                            transition={{ type: 'spring', stiffness: 430, damping: 32 }}
+                                                            style={{
+                                                                position: 'absolute',
+                                                                inset: 0,
+                                                                borderRadius: '7px',
+                                                                background: 'var(--hp-primary)',
+                                                                boxShadow: '0 4px 14px rgba(var(--hp-primary-rgb), 0.36)',
+                                                            }}
+                                                        />
+                                                    )}
+                                                    <span style={{ position: 'relative', zIndex: 1, display: 'inline-flex' }}>
+                                                        <Icon size={15} />
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+                </div>
+            </motion.div>
+            )}
+
             {!servers ? (
                 <Spinner centered size={'large'} />
             ) : (
                 <Pagination data={servers} onPageSelect={setPage}>
-                    {({ items }) =>
-                        items.length > 0 ? (
-                            items.map((server, index) => (
-                                <ServerRow key={server.uuid} server={server} css={index > 0 ? tw`mt-2` : undefined} />
-                            ))
-                        ) : (
-                            <p css={tw`text-center text-sm text-neutral-400`}>
-                                {showOnlyAdmin
-                                    ? 'There are no other servers to display.'
-                                    : 'There are no servers associated with your account.'}
-                            </p>
-                        )
-                    }
+                    {({ items }) => {
+                        const visible = filterAndSort(items);
+                        if (!visible.length) {
+                            return (
+                                <motion.div
+                                    initial={{ opacity: 0, scale: 0.96 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    transition={{ duration: 0.25 }}
+                                    style={{ display: 'flex', justifyContent: 'center' }}
+                                >
+                                    <div
+                                        className={'hp-card'}
+                                        style={{
+                                            padding: '34px 40px',
+                                            textAlign: 'center',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
+                                            gap: '10px',
+                                        }}
+                                    >
+                                        <span className={'hp-icon-box'}>
+                                            <ServerStackIcon size={17} />
+                                        </span>
+                                        <div style={{ fontSize: '16.5px', fontWeight: 700, color: '#fff' }}>
+                                            No Servers Yet
+                                        </div>
+                                        <p style={{ fontSize: '13.5px', color: 'var(--hp-text-muted)', margin: 0 }}>
+                                            {items.length > 0
+                                                ? 'No servers match the active filter.'
+                                                : showOnlyAdmin
+                                                ? 'There are no other servers to display.'
+                                                : 'There are no servers associated with your account.'}
+                                        </p>
+                                    </div>
+                                </motion.div>
+                            );
+                        }
+
+                        const containerStyle: React.CSSProperties =
+                            prefs.dashboardView === 'grid'
+                                ? {
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
+                                      justifyContent: 'center',
+                                      gap: 'clamp(32px, 6vw, 108px)',
+                                      rowGap: '36px',
+                                      perspective: '1200px',
+                                  }
+                                : prefs.dashboardView === 'list'
+                                ? {
+                                      display: 'grid',
+                                      gap: '14px',
+                                      maxWidth: '1120px',
+                                      margin: '0 auto',
+                                  }
+                                : {
+                                      display: 'grid',
+                                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))',
+                                      gap: '24px',
+                                      maxWidth: '1180px',
+                                      margin: '0 auto',
+                                  };
+
+                        return (
+                            <motion.div
+                                key={prefs.dashboardView}
+                                style={containerStyle}
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 0.25 }}
+                            >
+                                <AnimatePresence>
+                                    {visible.map((server, idx) => (
+                                        <motion.div
+                                            key={server.uuid}
+                                            layout
+                                            initial={{ opacity: 0, rotateY: prefs.dashboardView === 'grid' && prefs.addons.flipCards ? -90 : 0, y: 16, scale: 0.94 }}
+                                            animate={{ opacity: 1, rotateY: 0, y: 0, scale: 1 }}
+                                            exit={{ opacity: 0, rotateY: prefs.dashboardView === 'grid' && prefs.addons.flipCards ? 90 : 0, scale: 0.9 }}
+                                            transition={{
+                                                layout: { type: 'spring', stiffness: 280, damping: 28 },
+                                                duration: 0.55,
+                                                delay: Math.min(idx * 0.08, 0.35),
+                                                ease: [0.22, 1, 0.36, 1],
+                                            }}
+                                            style={{
+                                                width: prefs.dashboardView === 'grid' ? '300px' : '100%',
+                                                maxWidth: '100%',
+                                            }}
+                                        >
+                                            <ServerRow
+                                                server={server}
+                                                viewMode={prefs.dashboardView}
+                                                pinned={(pinnedIds || []).includes(server.uuid)}
+                                                onTogglePin={onTogglePin}
+                                                onStatsLoaded={onStatsLoaded}
+                                            />
+                                        </motion.div>
+                                    ))}
+                                </AnimatePresence>
+                            </motion.div>
+                        );
+                    }}
                 </Pagination>
             )}
         </PageContentBlock>

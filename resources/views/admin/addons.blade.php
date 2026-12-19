@@ -1,0 +1,590 @@
+@extends('layouts.admin')
+
+@section('title')
+    Addon Manager
+@endsection
+
+@section('content-header')
+    <h1 style="font-size:26px;font-weight:700;">Addon Manager <small style="font-size:15px;">Manage live built-in utilities, Minecraft tools, and companion panel addons.</small></h1>
+    <ol class="breadcrumb" style="font-size:13px;">
+        <li><a href="{{ route('admin.index') }}">Admin</a></li>
+        <li class="active">Addon Manager</li>
+    </ol>
+@endsection
+
+@section('content')
+<style>
+    .hp-am-hero {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+    }
+    @media (max-width: 1120px) { .hp-am-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { .hp-am-hero { grid-template-columns: 1fr; } }
+    .hp-am-tile {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 16px;
+        border-radius: 13px;
+        background: #121112;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        color: #f4f4f5 !important;
+        text-decoration: none !important;
+        transition: border-color .15s, transform .15s, box-shadow .15s;
+    }
+    .hp-am-tile:hover {
+        border-color: rgba(var(--hp-primary-rgb), 0.65);
+        transform: translateY(-2px);
+        box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(var(--hp-primary-rgb), 0.14);
+    }
+    .hp-am-tile-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 11px;
+        background: var(--hp-primary);
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+        box-shadow: 0 6px 16px rgba(var(--hp-primary-rgb), 0.32);
+    }
+    .hp-am-tile-title { font-size: 15px; font-weight: 700; color: #fff; line-height: 1.25; }
+    .hp-am-tile-desc { font-size: 12.5px; color: #a1a1aa; margin-top: 3px; line-height: 1.4; }
+    .hp-am-cfg-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(265px, 1fr));
+        gap: 14px;
+        margin-bottom: 22px;
+    }
+    .hp-am-cfg-card {
+        background: #121112;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 13px;
+        padding: 16px;
+        display: grid;
+        gap: 10px;
+    }
+    .hp-am-cfg-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 10px;
+        background: rgba(10, 9, 9, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .hp-switch {
+        position: relative;
+        width: 44px;
+        height: 24px;
+        border-radius: 9999px;
+        padding: 3px;
+        border: 1px solid rgba(var(--hp-primary-rgb), 0.55);
+        background: #1a1818;
+        cursor: pointer;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+    }
+    .hp-switch[data-on='true'] { background: var(--hp-primary); border-color: var(--hp-primary); }
+    .hp-switch-thumb { width: 16px; height: 16px; border-radius: 9999px; background: #fff; transition: transform .15s; }
+    .hp-switch[data-on='true'] .hp-switch-thumb { transform: translateX(20px); }
+    .hp-am-panel {
+        background: #111011;
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        border-radius: 14px;
+        overflow: hidden;
+    }
+    .hp-am-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding: 18px 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .hp-am-search {
+        width: min(320px, 100%);
+        height: 40px;
+        padding: 0 14px 0 36px;
+        border-radius: 10px;
+        background: #0a0909 !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        color: #fff !important;
+        font-size: 13.5px;
+    }
+    .hp-am-tabs {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        padding: 12px 20px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+        background: rgba(8, 8, 9, 0.55);
+    }
+    .hp-am-tab {
+        padding: 6px 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        background: #181717;
+        color: #d4d4d8;
+        font-size: 12.5px;
+        font-weight: 500;
+        cursor: pointer;
+    }
+    .hp-am-tab.is-active {
+        background: var(--hp-primary);
+        border-color: var(--hp-primary);
+        color: #fff;
+        font-weight: 600;
+    }
+    .hp-am-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .hp-am-table th {
+        padding: 12px 18px;
+        font-size: 12px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: #a1a1aa;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        text-align: left;
+    }
+    .hp-am-table td {
+        padding: 15px 18px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        vertical-align: middle;
+    }
+    .hp-am-table tr:hover td {
+        background: rgba(var(--hp-primary-rgb), 0.05);
+    }
+    .hp-addon-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: rgba(var(--hp-primary-rgb), 0.14);
+        border: 1px solid rgba(var(--hp-primary-rgb), 0.30);
+        color: var(--hp-primary);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 16px;
+        flex-shrink: 0;
+    }
+    .hp-flagship-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(var(--hp-primary-rgb), 0.18);
+        border: 1px solid rgba(var(--hp-primary-rgb), 0.45);
+        color: var(--hp-primary);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+    }
+    .hp-kind-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 2px 7px;
+        border-radius: 5px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+    }
+    .hp-kind-live { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .hp-kind-companion { background: rgba(161, 161, 170, 0.12); color: #a1a1aa; border: 1px solid rgba(161, 161, 170, 0.25); }
+    .hp-state-btn {
+        min-width: 96px;
+        padding: 6px 12px;
+        border-radius: 7px;
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        border: 1px solid transparent;
+        cursor: pointer;
+        transition: transform .1s, filter .12s;
+    }
+    .hp-state-btn:hover { filter: brightness(1.08); }
+    .hp-state-btn[data-on='true'] {
+        background: rgba(34, 197, 94, 0.18);
+        border-color: rgba(34, 197, 94, 0.50);
+        color: #4ade80;
+    }
+    .hp-state-btn[data-on='false'] {
+        background: rgba(63, 63, 70, 0.38);
+        border-color: rgba(161, 161, 170, 0.25);
+        color: #a1a1aa;
+    }
+    .hp-addons-bar {
+        margin-top: 18px;
+        padding: 15px 20px;
+        background: #121112;
+        border: 1px solid rgba(255, 255, 255, 0.10);
+        border-radius: 13px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        position: sticky;
+        bottom: 12px;
+        z-index: 20;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+    }
+</style>
+
+{{-- Top Quick Module Cards (matching Stark Addons Manager layout) --}}
+<div class="hp-am-hero">
+    <a href="{{ route('admin.theme') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-paint-brush"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Admin Theme</div>
+            <div class="hp-am-tile-desc">Colors, custom Google Fonts, logo artwork, aurora, stars &amp; globe.</div>
+        </div>
+    </a>
+    <a href="{{ route('admin.overloads') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-heartbeat"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Resource Monitor</div>
+            <div class="hp-am-tile-desc">Spot overloading servers across every node in real time.</div>
+        </div>
+    </a>
+    <a href="{{ route('admin.logs.admin') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-history"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Admin Logs</div>
+            <div class="hp-am-tile-desc">Filterable audit stream of theme, addon, and admin changes.</div>
+        </div>
+    </a>
+    <a href="{{ route('admin.logs.servers') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-plus-square"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Server Create Logs</div>
+            <div class="hp-am-tile-desc">Track every server created, creator metadata, and limits.</div>
+        </div>
+    </a>
+    <a href="{{ route('admin.settings') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-wrench"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Panel Settings</div>
+            <div class="hp-am-tile-desc">Company name, 2FA policy, SMTP mail, and reCAPTCHA keys.</div>
+        </div>
+    </a>
+    <a href="{{ route('admin.api.index') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-gamepad"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Application API</div>
+            <div class="hp-am-tile-desc">API keys for Discord bots, billing panels, and automation.</div>
+        </div>
+    </a>
+    <a href="{{ route('admin.databases') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-database"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Databases</div>
+            <div class="hp-am-tile-desc">Manage database hosts for game servers and imports.</div>
+        </div>
+    </a>
+    <a href="{{ route('admin.nodes') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-sitemap"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Nodes &amp; Allocations</div>
+            <div class="hp-am-tile-desc">Configure Wings daemons, memory limits, and IP ports.</div>
+        </div>
+    </a>
+    <a href="{{ route('admin.servers') }}" class="hp-am-tile">
+        <span class="hp-am-tile-icon"><i class="fa fa-server"></i></span>
+        <div>
+            <div class="hp-am-tile-title">Servers</div>
+            <div class="hp-am-tile-desc">Create, inspect, suspend, or configure client servers.</div>
+        </div>
+    </a>
+</div>
+
+{{-- Inline Core Settings Controls --}}
+<div class="hp-am-cfg-grid">
+    <div class="hp-am-cfg-card">
+        <div style="font-size:15px;font-weight:700;color:#fff;">Minecraft Utilities (Live Tab)</div>
+        <div class="hp-am-cfg-row">
+            <div><div style="font-size:13.5px;font-weight:600;color:#fff;">Enable Mc Utils Server Tab</div><div style="font-size:12px;color:#a1a1aa;">Shows Properties, Plugins, Mods, Versions &amp; URL Pull</div></div>
+            <button type="button" class="hp-switch" data-addon="mcUtilsEnabled"><span class="hp-switch-thumb"></span></button>
+        </div>
+        <div class="hp-am-cfg-row">
+            <div><div style="font-size:13.5px;font-weight:600;color:#fff;">3D Flip Cards</div><div style="font-size:12px;color:#a1a1aa;">Spin vertical server cards on hover</div></div>
+            <button type="button" class="hp-switch" data-addon="flipCards"><span class="hp-switch-thumb"></span></button>
+        </div>
+        <div class="hp-am-cfg-row">
+            <div><div style="font-size:13.5px;font-weight:600;color:#fff;">Server Sorter Bar</div><div style="font-size:12px;color:#a1a1aa;">Floating filter &amp; view switcher on Dashboard</div></div>
+            <button type="button" class="hp-switch" data-addon="serverSorter"><span class="hp-switch-thumb"></span></button>
+        </div>
+    </div>
+
+    <div class="hp-am-cfg-card">
+        <div style="font-size:15px;font-weight:700;color:#fff;">User Access &amp; Security</div>
+        <div class="hp-am-cfg-row">
+            <div><div style="font-size:13.5px;font-weight:600;color:#fff;">User Registration</div><div style="font-size:12px;color:#a1a1aa;">Enforced on /auth/register &amp; Login UI</div></div>
+            <button type="button" class="hp-switch" data-addon="allowUserRegistration"><span class="hp-switch-thumb"></span></button>
+        </div>
+        <div class="hp-am-cfg-row">
+            <div><div style="font-size:13.5px;font-weight:600;color:#fff;">Allow Username / Email Edits</div><div style="font-size:12px;color:#a1a1aa;">Controls account profile editing</div></div>
+            <div style="display:flex;gap:8px;">
+                <button type="button" class="hp-switch" title="Username" data-addon="allowUsernameChange"><span class="hp-switch-thumb"></span></button>
+                <button type="button" class="hp-switch" title="Email" data-addon="allowEmailChange"><span class="hp-switch-thumb"></span></button>
+            </div>
+        </div>
+        <div class="hp-am-cfg-row" style="display:grid;gap:6px;">
+            <div style="font-size:13px;font-weight:600;color:#fff;">Turnstile Site Key <span style="font-size:11px;color:#a1a1aa;font-weight:400;">(placeholder)</span></div>
+            <input type="text" id="hp-turnstile-key" class="form-control" placeholder="0x4AAAAAAA..." style="font-family:monospace;font-size:12.5px;">
+        </div>
+    </div>
+
+    <div class="hp-am-cfg-card">
+        <div style="font-size:15px;font-weight:700;color:#fff;">Dashboard Notice Banner</div>
+        <div class="hp-am-cfg-row">
+            <div><div style="font-size:13.5px;font-weight:600;color:#fff;">Display Notice</div><div style="font-size:12px;color:#a1a1aa;">Shown to every client above servers</div></div>
+            <button type="button" class="hp-switch" id="hp-notice-toggle"><span class="hp-switch-thumb"></span></button>
+        </div>
+        <input type="text" id="hp-am-notice-title" class="form-control" placeholder="Announcement title..." style="font-size:13.5px;">
+        <div style="display:flex;gap:8px;">
+            <input type="text" id="hp-am-notice-body" class="form-control" placeholder="Short message for users..." style="font-size:13.5px;">
+            <select id="hp-am-notice-type" class="form-control" style="max-width:110px;font-size:13px;">
+                <option value="info">Info</option>
+                <option value="success">Success</option>
+                <option value="warning">Warn</option>
+                <option value="danger">Alert</option>
+            </select>
+        </div>
+    </div>
+</div>
+
+{{-- Full Searchable Addon Manager Table --}}
+<div class="hp-am-panel">
+    <div class="hp-am-head">
+        <div>
+            <div style="font-size:18px;font-weight:700;color:#fff;">Addons <span id="hp-am-count" style="font-size:13.5px;color:var(--hp-primary);font-weight:600;margin-left:8px;"></span></div>
+            <div style="font-size:13px;color:#a1a1aa;margin-top:2px;">Toggle live built-in utilities immediately or configure companion addon flags across your panel.</div>
+        </div>
+        <div style="position:relative;width:min(320px, 100%);">
+            <i class="fa fa-search" style="position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#71717a;"></i>
+            <input type="text" id="hp-am-search" class="hp-am-search" placeholder="Search addons...">
+        </div>
+    </div>
+
+    <div class="hp-am-tabs" id="hp-am-tabs"></div>
+
+    <div class="hp-table-wrap">
+        <table class="hp-am-table">
+            <thead>
+                <tr>
+                    <th style="min-width:250px;">Addon</th>
+                    <th>What it does</th>
+                    <th style="width:130px;text-align:center;">Status</th>
+                    <th style="width:90px;text-align:center;">Eggs</th>
+                </tr>
+            </thead>
+            <tbody id="hp-am-tbody"></tbody>
+        </table>
+    </div>
+
+    <div style="padding:13px 20px;font-size:12.5px;color:#a1a1aa;background:rgba(8,8,9,0.5);">
+        <strong style="color:#4ade80;">LIVE</strong> addons take effect immediately inside ThunderCloud and its <strong>Mc Utils</strong> server tab.
+        <strong style="color:#d4d4d8;">COMPANION</strong> entries save their enabled toggle here until their external API keys, game bridge plugins, or companion backend daemons are connected.
+    </div>
+</div>
+
+<div class="hp-addons-bar">
+    <div id="hp-addon-status" style="font-size:14px;color:#e4e4e7;font-weight:500;">All changes saved</div>
+    <div style="display:flex;gap:10px;">
+        <button type="button" id="hp-addon-reset" class="btn btn-default" style="padding:8px 16px;font-size:13.5px;">Restore Defaults</button>
+        <button type="button" id="hp-addon-save" class="btn btn-primary" style="padding:8px 22px;font-size:13.5px;font-weight:600;">Save Changes</button>
+    </div>
+</div>
+@endsection
+
+@section('footer-scripts')
+@parent
+<script>
+(function () {
+    var CSRF = document.querySelector('meta[name="_token"]')?.getAttribute('content') || '';
+    var PREFS = @json($prefs);
+    var CATALOG = @json($catalog);
+    var CATEGORIES = @json($categories);
+    var ROUTES = {
+        'admin.theme': @json(route('admin.theme')),
+        'admin.overloads': @json(route('admin.overloads'))
+    };
+    PREFS.addons = PREFS.addons || {};
+    PREFS.addons.catalog = PREFS.addons.catalog || {};
+
+    var activeCategory = 'all';
+    var searchQuery = '';
+
+    function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, function (c) {
+            return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+    }
+
+    function markDirty() {
+        document.getElementById('hp-addon-status').textContent = 'You have unsaved changes — click Save Changes to publish.';
+    }
+
+    function getState(item) {
+        if (item.configKey && typeof PREFS.addons[item.configKey] === 'boolean') {
+            return PREFS.addons[item.configKey];
+        }
+        if (typeof PREFS.addons.catalog[item.id] === 'boolean') {
+            return PREFS.addons.catalog[item.id];
+        }
+        return !!item.default;
+    }
+
+    function setState(item, val) {
+        PREFS.addons.catalog[item.id] = !!val;
+        if (item.configKey) {
+            PREFS.addons[item.configKey] = !!val;
+        }
+        if (item.id === 'dashboard-notices') {
+            PREFS.noticeEnabled = !!val;
+        }
+        markDirty();
+        renderAll();
+    }
+
+    function renderTabs() {
+        var wrap = document.getElementById('hp-am-tabs');
+        wrap.innerHTML = '';
+        Object.keys(CATEGORIES).forEach(function (key) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'hp-am-tab' + (activeCategory === key ? ' is-active' : '');
+            b.textContent = CATEGORIES[key];
+            b.onclick = function () { activeCategory = key; renderAll(); };
+            wrap.appendChild(b);
+        });
+    }
+
+    function renderTable() {
+        var tbody = document.getElementById('hp-am-tbody');
+        var q = searchQuery.trim().toLowerCase();
+        var enabledTotal = 0;
+        CATALOG.forEach(function (it) { if (getState(it)) enabledTotal++; });
+        document.getElementById('hp-am-count').textContent = enabledTotal + ' / ' + CATALOG.length + ' enabled';
+
+        var filtered = CATALOG.filter(function (it) {
+            if (activeCategory === 'live' && it.status !== 'live') return false;
+            if (activeCategory !== 'all' && activeCategory !== 'live' && it.category !== activeCategory) return false;
+            if (!q) return true;
+            return (it.name + ' ' + it.description + ' ' + it.eggs + ' ' + it.category).toLowerCase().indexOf(q) !== -1;
+        });
+
+        tbody.innerHTML = '';
+        if (!filtered.length) {
+            var tr = document.createElement('tr');
+            tr.innerHTML = '<td colspan="4" style="text-align:center;color:#a1a1aa;padding:30px;font-size:14px;">No addons matched your search.</td>';
+            tbody.appendChild(tr);
+            return;
+        }
+
+        filtered.forEach(function (item) {
+            var on = getState(item);
+            var tr = document.createElement('tr');
+            var badgeHtml = item.badge ? '<span class="hp-flagship-pill">' + esc(item.badge) + '</span>' : '';
+            var kindHtml = item.status === 'live'
+                ? '<span class="hp-kind-pill hp-kind-live">LIVE</span>'
+                : '<span class="hp-kind-pill hp-kind-companion">COMPANION</span>';
+            var cfgLink = (item.route && ROUTES[item.route])
+                ? ' <a href="' + ROUTES[item.route] + '" style="font-size:12px;margin-left:8px;">Configure &rarr;</a>'
+                : '';
+
+            tr.innerHTML =
+                '<td><div style="display:flex;align-items:center;gap:12px;">' +
+                    '<span class="hp-addon-icon"><i class="fa ' + esc(item.icon) + '"></i></span>' +
+                    '<div><div style="font-size:14.5px;font-weight:700;color:#fff;line-height:1.25;">' + esc(item.name) + '</div>' +
+                    '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:4px;">' + badgeHtml.replace('margin-left:7px;', '') + kindHtml.replace('margin-left:6px;', '') + cfgLink + '</div></div>' +
+                '</div></td>' +
+                '<td style="font-size:13.5px;color:#d4d4d8;line-height:1.45;">' + esc(item.description) + '</td>' +
+                '<td style="text-align:center;"><button type="button" class="hp-state-btn" data-on="' + (on ? 'true' : 'false') + '">' + (on ? 'ENABLED' : 'DISABLED') + '</button></td>' +
+                '<td style="text-align:center;font-size:13px;font-weight:600;color:#e4e4e7;">' + esc(item.eggs) + '</td>';
+
+            tr.querySelector('.hp-state-btn').onclick = function () { setState(item, !on); };
+            tbody.appendChild(tr);
+        });
+    }
+
+    function renderControls() {
+        document.querySelectorAll('[data-addon]').forEach(function (b) {
+            b.setAttribute('data-on', PREFS.addons[b.getAttribute('data-addon')] ? 'true' : 'false');
+        });
+        document.getElementById('hp-turnstile-key').value = PREFS.addons.turnstileSiteKey || '';
+        document.getElementById('hp-notice-toggle').setAttribute('data-on', PREFS.noticeEnabled ? 'true' : 'false');
+        document.getElementById('hp-am-notice-title').value = PREFS.noticeTitle || '';
+        document.getElementById('hp-am-notice-body').value = PREFS.noticeBody || '';
+        document.getElementById('hp-am-notice-type').value = PREFS.noticeType || 'info';
+    }
+
+    function renderAll() {
+        renderControls();
+        renderTabs();
+        renderTable();
+    }
+
+    document.querySelectorAll('[data-addon]').forEach(function (b) {
+        b.onclick = function () {
+            var k = b.getAttribute('data-addon');
+            PREFS.addons[k] = !PREFS.addons[k];
+            CATALOG.forEach(function (it) { if (it.configKey === k) PREFS.addons.catalog[it.id] = PREFS.addons[k]; });
+            markDirty();
+            renderAll();
+        };
+    });
+    document.getElementById('hp-notice-toggle').onclick = function () {
+        PREFS.noticeEnabled = !PREFS.noticeEnabled;
+        PREFS.addons.catalog['dashboard-notices'] = PREFS.noticeEnabled;
+        markDirty();
+        renderAll();
+    };
+    document.getElementById('hp-turnstile-key').addEventListener('input', function (e) { PREFS.addons.turnstileSiteKey = e.target.value; markDirty(); });
+    document.getElementById('hp-am-notice-title').addEventListener('input', function (e) { PREFS.noticeTitle = e.target.value; markDirty(); });
+    document.getElementById('hp-am-notice-body').addEventListener('input', function (e) { PREFS.noticeBody = e.target.value; markDirty(); });
+    document.getElementById('hp-am-notice-type').addEventListener('change', function (e) { PREFS.noticeType = e.target.value; markDirty(); });
+    document.getElementById('hp-am-search').addEventListener('input', function (e) { searchQuery = e.target.value; renderTable(); });
+
+    function save(payload, okText) {
+        document.getElementById('hp-addon-status').textContent = 'Saving...';
+        fetch(@json(route('admin.addons.save')), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'Accept': 'application/json' },
+            body: JSON.stringify(payload)
+        }).then(function (r) {
+            return r.json().catch(function () { return {}; }).then(function (d) {
+                if (!r.ok) throw new Error((d && d.message) || ('Save failed (HTTP ' + r.status + ').'));
+                return d;
+            });
+        }).then(function (d) {
+            if (d && d.prefs) {
+                PREFS = d.prefs;
+                PREFS.addons = PREFS.addons || {};
+                PREFS.addons.catalog = PREFS.addons.catalog || {};
+                try { localStorage.setItem('hyper-v1-prefs', JSON.stringify(PREFS)); } catch (e) {}
+                renderAll();
+                document.getElementById('hp-addon-status').textContent = okText;
+            }
+        }).catch(function (err) {
+            document.getElementById('hp-addon-status').textContent = (err && err.message) || 'Save failed.';
+        });
+    }
+
+    document.getElementById('hp-addon-save').onclick = function () { save({ prefs: PREFS }, 'Saved to server database!'); };
+    document.getElementById('hp-addon-reset').onclick = function () { save({ reset: true }, 'Restored Addon Manager defaults.'); };
+    renderAll();
+})();
+</script>
+@endsection

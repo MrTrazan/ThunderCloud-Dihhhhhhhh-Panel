@@ -1,5 +1,9 @@
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faFileAlt, faFileArchive, faFileImport, faFolder } from '@fortawesome/free-solid-svg-icons';
+import {
+    FileArchiveOutlineIcon,
+    FileTextOutlineIcon,
+    FolderOutlineIcon,
+    LinkOutlineIcon,
+} from '@/components/elements/HyperIcons';
 import { encodePathSegments } from '@/helpers';
 import { differenceInHours, format, formatDistanceToNow } from 'date-fns';
 import React, { memo } from 'react';
@@ -40,27 +44,55 @@ const FileObjectRow = ({ file }: { file: FileObject }) => (
         key={file.name}
         onContextMenu={(e) => {
             e.preventDefault();
-            window.dispatchEvent(new CustomEvent(`pterodactyl:files:ctx:${file.key}`, { detail: e.clientX }));
+            window.dispatchEvent(
+                new CustomEvent(`pterodactyl:files:ctx:${file.key}`, { detail: { x: e.clientX, y: e.clientY } })
+            );
         }}
     >
         <SelectFileCheckbox name={file.name} />
         <Clickable file={file}>
-            <div css={tw`flex-none text-neutral-400 ml-6 mr-4 text-lg pl-3`}>
+            <div css={tw`flex-none ml-6 mr-4 pl-3 flex items-center`} style={{ color: file.isFile ? 'rgba(var(--hp-primary-rgb), 0.9)' : '#fbbf24' }}>
                 {file.isFile ? (
-                    <FontAwesomeIcon
-                        icon={file.isSymlink ? faFileImport : file.isArchiveType() ? faFileArchive : faFileAlt}
-                    />
+                    file.isSymlink ? (
+                        <LinkOutlineIcon size={17} />
+                    ) : file.isArchiveType() ? (
+                        <FileArchiveOutlineIcon size={17} />
+                    ) : (
+                        <FileTextOutlineIcon size={17} />
+                    )
                 ) : (
-                    <FontAwesomeIcon icon={faFolder} />
+                    <FolderOutlineIcon size={17} />
                 )}
             </div>
             <div css={tw`flex-1 truncate`}>{file.name}</div>
-            {file.isFile && <div css={tw`w-1/6 text-right mr-4 hidden sm:block`}>{bytesToString(file.size)}</div>}
-            <div css={tw`w-1/5 text-right mr-4 hidden md:block`} title={file.modifiedAt.toString()}>
+            {file.isFile && (
+                <div css={tw`w-1/6 text-right mr-4 hidden sm:block`} style={{ color: '#a1a1aa', fontSize: '13.5px' }}>
+                    {bytesToString(file.size)}
+                </div>
+            )}
+            <div
+                css={tw`w-1/5 text-right mr-4 hidden md:block`}
+                style={{ color: '#a1a1aa', fontSize: '13.5px' }}
+                title={file.modifiedAt.toString()}
+            >
                 {Math.abs(differenceInHours(file.modifiedAt, new Date())) > 48
                     ? format(file.modifiedAt, 'MMM do, yyyy h:mma')
                     : formatDistanceToNow(file.modifiedAt, { addSuffix: true })}
             </div>
+            <span
+                className={'hidden sm:inline-flex items-center flex-none mr-1'}
+                style={{
+                    padding: '2.5px 10px',
+                    borderRadius: '6px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    backgroundColor: file.isFile ? 'rgba(59, 130, 246, 0.14)' : 'rgba(245, 158, 11, 0.14)',
+                    border: file.isFile ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid rgba(245, 158, 11, 0.35)',
+                    color: file.isFile ? '#60a5fa' : '#fbbf24',
+                }}
+            >
+                {file.isFile ? 'File' : 'Directory'}
+            </span>
         </Clickable>
         <FileDropdownMenu file={file} />
     </div>

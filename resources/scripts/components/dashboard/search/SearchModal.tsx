@@ -119,7 +119,10 @@ export default ({ ...props }: Props) => {
                                         </p>
                                     </div>
                                     <div css={tw`flex-none text-right`}>
-                                        <span css={tw`text-xs py-1 px-2 bg-cyan-800 text-cyan-100 rounded`}>
+                                        <span
+                                            className={'hp-chip'}
+                                            style={{ fontSize: '11px', borderRadius: '6px' }}
+                                        >
                                             {server.node}
                                         </span>
                                     </div>

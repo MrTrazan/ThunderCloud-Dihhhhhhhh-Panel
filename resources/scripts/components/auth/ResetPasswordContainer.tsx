@@ -4,22 +4,29 @@ import { Link } from 'react-router-dom';
 import performPasswordReset from '@/api/auth/performPasswordReset';
 import { httpErrorToHuman } from '@/api/http';
 import LoginFormContainer from '@/components/auth/LoginFormContainer';
+import { EyeOffOutlineIcon, EyeOutlineIcon, KeyOutlineIcon } from '@/components/elements/HyperIcons';
 import { Actions, useStoreActions } from 'easy-peasy';
 import { ApplicationStore } from '@/state';
-import { Formik, FormikHelpers } from 'formik';
+import { ErrorMessage, Field as FormikField, Formik, FormikHelpers } from 'formik';
 import { object, ref, string } from 'yup';
-import Field from '@/components/elements/Field';
-import Input from '@/components/elements/Input';
-import tw from 'twin.macro';
-import Button from '@/components/elements/Button';
 
 interface Values {
     password: string;
     passwordConfirmation: string;
 }
 
+const labelStyle: React.CSSProperties = {
+    display: 'block',
+    fontSize: '12.5px',
+    fontWeight: 600,
+    color: 'var(--hp-text-primary)',
+    marginBottom: '7px',
+};
+
 export default ({ match, location }: RouteComponentProps<{ token: string }>) => {
     const [email, setEmail] = useState('');
+    const [showPass, setShowPass] = useState(false);
+    const [showConfirm, setShowConfirm] = useState(false);
 
     const { clearFlashes, addFlash } = useStoreActions((actions: Actions<ApplicationStore>) => actions.flashes);
 
@@ -61,31 +68,131 @@ export default ({ match, location }: RouteComponentProps<{ token: string }>) => 
             })}
         >
             {({ isSubmitting }) => (
-                <LoginFormContainer title={'Reset Password'} css={tw`w-full flex`}>
+                <LoginFormContainer
+                    icon={<KeyOutlineIcon size={17} />}
+                    title={'Reset Password'}
+                    subtitle={'Choose a new password for your account'}
+                    className={'w-full'}
+                >
                     <div>
-                        <label className={'block text-xs uppercase text-neutral-400 mb-1'}>Email</label>
-                        <Input value={email} disabled />
-                    </div>
-                    <div css={tw`mt-5`}>
-                        <Field
-                            label={'New Password'}
-                            name={'password'}
-                            type={'password'}
-                            description={'Passwords must be at least 8 characters in length.'}
+                        <label htmlFor={'reset-email'} style={labelStyle}>
+                            Email
+                        </label>
+                        <input
+                            id={'reset-email'}
+                            value={email}
+                            disabled
+                            style={{
+                                width: '100%',
+                                height: '42px',
+                                padding: '0 13px',
+                                fontSize: '13px',
+                                opacity: 0.72,
+                            }}
                         />
                     </div>
-                    <div css={tw`mt-5`}>
-                        <Field label={'Confirm New Password'} name={'passwordConfirmation'} type={'password'} />
+
+                    <div style={{ marginTop: '16px' }}>
+                        <label htmlFor={'reset-password'} style={labelStyle}>
+                            New Password
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                            <FormikField
+                                id={'reset-password'}
+                                name={'password'}
+                                type={showPass ? 'text' : 'password'}
+                                autoComplete={'new-password'}
+                                disabled={isSubmitting}
+                                style={{ width: '100%', height: '42px', padding: '0 40px 0 13px', fontSize: '13px' }}
+                            />
+                            <button
+                                type={'button'}
+                                onClick={() => setShowPass((v) => !v)}
+                                aria-label={showPass ? 'Hide password' : 'Show password'}
+                                style={{
+                                    position: 'absolute',
+                                    right: '10px',
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    color: 'var(--hp-primary)',
+                                    padding: '4px',
+                                }}
+                            >
+                                {showPass ? <EyeOffOutlineIcon size={16} /> : <EyeOutlineIcon size={16} />}
+                            </button>
+                        </div>
+                        <p style={{ fontSize: '11.5px', color: '#a1a1aa', marginTop: '6px' }}>
+                            Passwords must be at least 8 characters in length.
+                        </p>
+                        <ErrorMessage name={'password'}>
+                            {(msg) => (
+                                <p style={{ fontSize: '11.5px', color: 'var(--hp-primary)', marginTop: '4px' }}>
+                                    {msg}
+                                </p>
+                            )}
+                        </ErrorMessage>
                     </div>
-                    <div css={tw`mt-6`}>
-                        <Button size={'xlarge'} type={'submit'} disabled={isSubmitting} isLoading={isSubmitting}>
-                            Reset Password
-                        </Button>
+
+                    <div style={{ marginTop: '16px' }}>
+                        <label htmlFor={'reset-password-confirm'} style={labelStyle}>
+                            Confirm New Password
+                        </label>
+                        <div style={{ position: 'relative' }}>
+                            <FormikField
+                                id={'reset-password-confirm'}
+                                name={'passwordConfirmation'}
+                                type={showConfirm ? 'text' : 'password'}
+                                autoComplete={'new-password'}
+                                disabled={isSubmitting}
+                                style={{ width: '100%', height: '42px', padding: '0 40px 0 13px', fontSize: '13px' }}
+                            />
+                            <button
+                                type={'button'}
+                                onClick={() => setShowConfirm((v) => !v)}
+                                aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                                style={{
+                                    position: 'absolute',
+                                    right: '10px',
+                                    top: '50%',
+                                    transform: 'translateY(-50%)',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    cursor: 'pointer',
+                                    color: 'var(--hp-primary)',
+                                    padding: '4px',
+                                }}
+                            >
+                                {showConfirm ? <EyeOffOutlineIcon size={16} /> : <EyeOutlineIcon size={16} />}
+                            </button>
+                        </div>
+                        <ErrorMessage name={'passwordConfirmation'}>
+                            {(msg) => (
+                                <p style={{ fontSize: '11.5px', color: 'var(--hp-primary)', marginTop: '4px' }}>
+                                    {msg}
+                                </p>
+                            )}
+                        </ErrorMessage>
                     </div>
-                    <div css={tw`mt-6 text-center`}>
+
+                    <div style={{ marginTop: '20px' }}>
+                        <button
+                            type={'submit'}
+                            disabled={isSubmitting}
+                            className={'hp-btn-primary'}
+                            style={{ width: '100%', height: '42px', fontSize: '13.5px' }}
+                        >
+                            {isSubmitting ? 'Resetting...' : 'Reset Password'}
+                        </button>
+                    </div>
+
+                    <div style={{ display: 'flex', justifyContent: 'center', marginTop: '16px' }}>
                         <Link
                             to={'/auth/login'}
-                            css={tw`text-xs text-neutral-400 tracking-wide no-underline uppercase hover:text-neutral-200`}
+                            className={'hp-btn-dark'}
+                            style={{ padding: '8px 18px', fontSize: '12px' }}
                         >
                             Return to Login
                         </Link>

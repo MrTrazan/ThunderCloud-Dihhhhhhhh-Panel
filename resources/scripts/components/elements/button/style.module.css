@@ -1,7 +1,8 @@
 .button {
     @apply px-4 py-2 inline-flex items-center justify-center;
-    @apply rounded text-base font-semibold transition-all duration-100;
-    @apply focus:ring-[3px] focus:ring-offset-2 focus:ring-offset-gray-700 focus:ring-opacity-50;
+    @apply text-sm font-semibold transition-all duration-150;
+    border-radius: 8px;
+    font-family: var(--hp-font);
 
     /* Sizing Controls */
     &.small {
@@ -34,40 +35,80 @@
 }
 
 .primary {
-    @apply bg-blue-600 text-blue-50;
-    @apply hover:bg-blue-500 active:bg-blue-500 focus:ring-blue-400 focus:ring-opacity-75;
+    background-color: var(--hp-primary);
+    border: 1px solid rgba(var(--hp-primary-rgb), 0.45);
+    color: #ffffff;
+
+    &:hover:not(:disabled),
+    &:active:not(:disabled) {
+        background-color: var(--hp-primary-hover);
+    }
 
     &.secondary {
-        @apply hover:bg-blue-600 active:bg-blue-600;
+        background-color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.9);
+        color: var(--hp-primary);
+
+        &:hover:not(:disabled),
+        &:active:not(:disabled) {
+            background-color: #f4f4f5;
+        }
     }
 
     &:disabled {
-        @apply bg-blue-500/75 text-blue-200/75;
+        opacity: 0.55;
     }
 }
 
 .text {
-    @apply bg-gray-500 text-gray-50;
-    @apply hover:bg-gray-400 active:bg-gray-400 focus:ring-gray-300 focus:ring-opacity-50;
+    background-color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    color: var(--hp-primary);
+
+    &:hover:not(:disabled),
+    &:active:not(:disabled) {
+        background-color: #f4f4f5;
+    }
 
     &.secondary {
-        @apply hover:bg-gray-500 active:bg-gray-500;
+        background-color: rgba(255, 255, 255, 0.06);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #f4f4f5;
+
+        &:hover:not(:disabled),
+        &:active:not(:disabled) {
+            background-color: rgba(255, 255, 255, 0.12);
+        }
     }
 
     &:disabled {
-        @apply bg-gray-500/75 text-gray-200/75;
+        opacity: 0.55;
     }
 }
 
 .danger {
-    @apply bg-red-600 text-gray-50;
-    @apply hover:bg-red-500 active:bg-red-500 focus:ring-red-400 focus:ring-opacity-75;
+    background-color: #ef4444;
+    border: 1px solid rgba(239, 68, 68, 0.65);
+    color: #ffffff;
+
+    &:hover:not(:disabled),
+    &:active:not(:disabled) {
+        background-color: #dc2626;
+    }
 
     &.secondary {
-        @apply hover:bg-red-600 active:bg-red-600;
+        background-color: transparent;
+        border: 1px solid rgba(239, 68, 68, 0.55);
+        color: #f87171;
+
+        &:hover:not(:disabled),
+        &:active:not(:disabled) {
+            background-color: #ef4444;
+            color: #ffffff;
+        }
     }
 
     &:disabled {
-        @apply bg-red-600/75 text-red-50/75;
+        opacity: 0.55;
     }
 }
