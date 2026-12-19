@@ -3,6 +3,7 @@ import Spinner from '@/components/elements/Spinner';
 import useFlash from '@/plugins/useFlash';
 import Can from '@/components/elements/Can';
 import CreateBackupButton from '@/components/server/backups/CreateBackupButton';
+import AutoBackupCard from '@/components/server/backups/AutoBackupCard';
 import FlashMessageRender from '@/components/FlashMessageRender';
 import BackupRow from '@/components/server/backups/BackupRow';
 import tw from 'twin.macro';
@@ -17,7 +18,7 @@ import Pagination from '@/components/elements/Pagination';
 const BackupContainer = () => {
     const { page, setPage } = useContext(ServerBackupContext);
     const { clearFlashes, clearAndAddHttpError } = useFlash();
-    const { data: backups, error, isValidating } = getServerBackups();
+    const { data: backups, error, isValidating, mutate } = getServerBackups();
 
     const backupLimit = ServerContext.useStoreState((state) => state.server.data!.featureLimits.backups);
 
@@ -44,6 +45,7 @@ const BackupContainer = () => {
             />
             <ServerHeaderBar />
             <FlashMessageRender byKey={'backups'} css={tw`mb-4`} />
+            <AutoBackupCard onTriggered={() => mutate()} />
             <Pagination data={backups} onPageSelect={setPage}>
                 {({ items }) =>
                     !items.length ? (
